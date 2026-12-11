@@ -14,7 +14,7 @@ git push origin main
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
-OPENAI_API_KEY=
+OPENAI_API_KEY=TU-CLAVE-OPENAI  # Nunca commitees la clave real: va por variable de entorno (ver .env.example)
 NEXTAUTH_SECRET=
 NEXTAUTH_URL=http://localhost:3000
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=

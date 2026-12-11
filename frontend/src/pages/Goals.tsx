@@ -45,7 +45,7 @@ const initialForm: FormData = {
 
 export default function Goals() {
   const { language } = useLanguage()
-  const { user, session } = useAuthStore()
+  const { user } = useAuthStore()
   const [goals, setGoals] = useState<Goal[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -96,6 +96,7 @@ export default function Goals() {
         .from('goals')
         .update(payload)
         .eq('id', editingId)
+        .eq('profile_id', user.id)
       if (!error) {
         fetchGoals()
         setEditingId(null)
@@ -131,8 +132,9 @@ export default function Goals() {
   }
 
   const handleDelete = async (id: string) => {
+    if (!user?.id) return
     if (confirm(language === 'es' ? '¿Eliminar meta?' : 'Delete goal?')) {
-      await supabase.from('goals').delete().eq('id', id)
+      await supabase.from('goals').delete().eq('id', id).eq('profile_id', user.id)
       fetchGoals()
     }
   }

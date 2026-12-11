@@ -4,9 +4,9 @@ import { useLanguage } from '../context/LanguageContext'
 import LanguageToggle from '../components/LanguageToggle'
 import apiClient from '../services/apiClient'
 import {
-  LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
+  BarChart, Bar, PieChart, Pie, Cell,
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
-  Legend, ResponsiveContainer, ComposedChart, ScatterChart, Scatter
+  Legend, ResponsiveContainer
 } from 'recharts'
 import { TrendingUp, AlertCircle, Target, Zap } from 'lucide-react'
 
@@ -46,7 +46,7 @@ interface ReportData {
 
 export default function Reports() {
   const { session } = useAuthStore()
-  const { t, language } = useLanguage()
+  const { language } = useLanguage()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reports, setReports] = useState<ReportData[]>([])
@@ -256,7 +256,7 @@ export default function Reports() {
                           <Cell key={`cell-${idx}`} fill={color} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(value) => `${selectedReport.currency} ${value.toFixed(2)}`} />
+                      <Tooltip formatter={(value) => `${selectedReport.currency} ${Number(value ?? 0).toFixed(2)}`} />
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
@@ -283,7 +283,7 @@ export default function Reports() {
                     <YAxis stroke="#94A3B8" />
                     <Tooltip
                       contentStyle={{ backgroundColor: '#1E293B', border: '1px solid #475569' }}
-                      formatter={(value) => `${selectedReport.currency} ${value.toFixed(2)}`}
+                      formatter={(value) => `${selectedReport.currency} ${Number(value ?? 0).toFixed(2)}`}
                     />
                     <Legend />
                     <Bar dataKey="income" fill="#10B981" radius={[8, 8, 0, 0]} />
@@ -313,7 +313,7 @@ export default function Reports() {
                     <YAxis stroke="#94A3B8" />
                     <Tooltip
                       contentStyle={{ backgroundColor: '#1E293B', border: '1px solid #475569' }}
-                      formatter={(value) => `${selectedReport.currency} ${value.toFixed(2)}`}
+                      formatter={(value) => `${selectedReport.currency} ${Number(value ?? 0).toFixed(2)}`}
                     />
                     <Area type="monotone" dataKey="value" stroke="#3B82F6" fillOpacity={1} fill="url(#colorValue)" />
                   </AreaChart>

@@ -1,4 +1,4 @@
-import { Router, Response, Request } from 'express'
+import { Router, Response } from 'express'
 import { AuthRequest } from '../middleware/auth.js'
 import { getSupabase } from '../utils/supabase.js'
 import { v4 as uuidv4 } from 'uuid'
@@ -37,15 +37,21 @@ router.get('/', async (req: AuthRequest, res: Response) => {
   }
 })
 
-// POST generate new report (NO AUTH - for testing)
-router.post('/generate', async (req: Request, res: Response) => {
+// POST generate new report (WITH AUTH: profileId must match authenticated user)
+router.post('/generate', async (req: AuthRequest, res: Response) => {
   try {
+    if (!req.user?.id) {
+      return res.status(401).json({ error: 'Unauthorized' })
+    }
+
     const supabase = getSupabase()
-    
-    const profileId = req.body.profileId
-    
-    if (!profileId) {
-      return res.status(400).json({ error: 'profileId required' })
+
+    // Si el body no trae profileId, usar el del usuario autenticado.
+    // Si lo trae, debe coincidir con el usuario autenticado (403 si no).
+    const profileId = req.body.profileId || req.user.id
+
+    if (profileId !== req.user.id) {
+      return res.status(403).json({ error: 'Forbidden: profileId does not match authenticated user' })
     }
 
     console.log('📊 Generating report for profile:', profileId)

@@ -5,8 +5,8 @@ import { useAuthStore } from '../stores/authStore'
 
 export default function Login() {
   const [tab, setTab] = useState<'login' | 'signup'>('login')
-  const [email, setEmail] = useState('demo@prueba.com')
-  const [password, setPassword] = useState('demo123')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)

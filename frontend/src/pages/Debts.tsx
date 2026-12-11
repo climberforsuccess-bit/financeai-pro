@@ -4,6 +4,12 @@ import { useLanguage } from '../context/LanguageContext'
 import LanguageToggle from '../components/LanguageToggle'
 import DebtDetailModal from '../components/DebtDetailModal'
 import apiClient from '../services/apiClient'
+import {
+  calculateAvalancheStrategy,
+  calculateSnowballStrategy,
+  PayoffPlan,
+  SimulatableDebt,
+} from '../lib/debt-strategies'
 
 interface Debt {
   id: string
@@ -46,6 +52,11 @@ export default function Debts() {
   const [showForm, setShowForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [selectedDebt, setSelectedDebt] = useState<Debt | null>(null)
+  const [monthlyBudget, setMonthlyBudget] = useState('')
+  const [strategy, setStrategy] = useState<'avalanche' | 'snowball'>('avalanche')
+  const [simPlan, setSimPlan] = useState<PayoffPlan | null>(null)
+  const [simOther, setSimOther] = useState<PayoffPlan | null>(null)
+  const [simError, setSimError] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     name: '',
     total_amount: '',
@@ -192,10 +203,58 @@ export default function Debts() {
       card_name: c.name,
       limit_amount: c.limit_amount,
       balance: c.balance,
+      minimum_payment: 0,
     }))
   ]
 
   const totalDebt = allDebts.reduce((sum, d) => sum + Number(d.current_balance), 0)
+
+  // --- Simulador de pago de deudas (Puerta A) ---
+  // Las tarjetas no traen pago mínimo en esta app: se simulan con mínimo 0.
+  const simulatableDebts: SimulatableDebt[] = allDebts
+    .filter((d) => Number(d.current_balance) > 0)
+    .map((d) => ({
+      id: d.id,
+      name: d.name,
+      current_balance: Number(d.current_balance),
+      interest_rate: Number(d.interest_rate) || 0,
+      minimum_payment: Number(d.minimum_payment) || 0,
+    }))
+  const totalMinimums = simulatableDebts.reduce(
+    (sum, d) => sum + (d.minimum_payment || 0),
+    0
+  )
+
+  const handleSimulate = () => {
+    const budget = parseFloat(monthlyBudget)
+    setSimPlan(null)
+    setSimOther(null)
+    if (!budget || budget <= 0 || budget < totalMinimums) {
+      setSimError(t('debts.simulator.budgetTooLow'))
+      return
+    }
+    setSimError(null)
+    const plan =
+      strategy === 'avalanche'
+        ? calculateAvalancheStrategy(simulatableDebts, budget)
+        : calculateSnowballStrategy(simulatableDebts, budget)
+    const other =
+      strategy === 'avalanche'
+        ? calculateSnowballStrategy(simulatableDebts, budget)
+        : calculateAvalancheStrategy(simulatableDebts, budget)
+    setSimPlan(plan)
+    setSimOther(other)
+  }
+
+  const formatMonths = (months: number): string => {
+    const years = Math.floor(months / 12)
+    const rest = months % 12
+    const yearWord = years === 1 ? t('debts.simulator.year') : t('debts.simulator.years')
+    const monthWord = rest === 1 ? t('debts.simulator.month') : t('debts.simulator.months')
+    if (years === 0) return `${months} ${monthWord}`
+    if (rest === 0) return `${years} ${yearWord} (${months} ${monthWord})`
+    return `${years} ${yearWord} ${rest} ${monthWord} (${months} ${monthWord})`
+  }
 
   // 🔧 FIX: Actualizar selectedDebt cuando cambia la lista de deudas
   useEffect(() => {
@@ -340,6 +399,102 @@ export default function Debts() {
           </form>
         </div>
       )}
+
+      {/* Simulador de pago de deudas */}
+      <div className="bg-white rounded-lg shadow p-6 mb-8">
+        <h2 className="text-xl font-bold mb-4">{t('debts.simulator.title')}</h2>
+        {simulatableDebts.length === 0 ? (
+          <p className="text-gray-500">{t('debts.simulator.noDebts')}</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  {t('debts.simulator.monthlyBudget')}
+                </label>
+                <input
+                  type="number"
+                  value={monthlyBudget}
+                  onChange={(e) => setMonthlyBudget(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  placeholder="1000.00"
+                  step="0.01"
+                  min="0"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  {t('debts.simulator.minimumsTotal')}: ${totalMinimums.toFixed(2)}
+                </p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  {t('debts.simulator.strategy')}
+                </label>
+                <select
+                  value={strategy}
+                  onChange={(e) => setStrategy(e.target.value as 'avalanche' | 'snowball')}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                >
+                  <option value="avalanche">{t('debts.simulator.avalanche')}</option>
+                  <option value="snowball">{t('debts.simulator.snowball')}</option>
+                </select>
+              </div>
+              <button
+                onClick={handleSimulate}
+                className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700"
+              >
+                {t('debts.simulator.calculate')}
+              </button>
+            </div>
+
+            {simError && (
+              <p className="mt-4 text-red-600 font-medium">{simError}</p>
+            )}
+
+            {simPlan && simOther && (
+              <div className="mt-6">
+                {simPlan.debts.some((d) => d.payoffMonth === 0) && (
+                  <p className="mb-4 bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-3 rounded-lg">
+                    {t('debts.simulator.warningNotPaidOff')}
+                  </p>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                  <div className="bg-gray-50 rounded-lg p-4">
+                    <p className="text-sm text-gray-600">{t('debts.simulator.monthsToPayoff')}</p>
+                    <p className="text-2xl font-bold">{formatMonths(simPlan.totalMonths)}</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-4">
+                    <p className="text-sm text-gray-600">{t('debts.simulator.totalInterest')}</p>
+                    <p className="text-2xl font-bold text-red-600">${simPlan.totalInterestPaid.toFixed(2)}</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-4">
+                    <p className="text-sm text-gray-600">{t('debts.simulator.totalPaid')}</p>
+                    <p className="text-2xl font-bold">${(totalDebt + simPlan.totalInterestPaid).toFixed(2)}</p>
+                  </div>
+                </div>
+                <p className="mb-4 text-green-700 font-medium">
+                  {t('debts.simulator.savingsVsOther')}: $
+                  {(simOther.totalInterestPaid - simPlan.totalInterestPaid).toFixed(2)}
+                </p>
+                <h3 className="text-lg font-semibold mb-2">{t('debts.simulator.payoffOrder')}</h3>
+                <ol className="space-y-2">
+                  {simPlan.debts.map((d, i) => (
+                    <li key={d.id} className="flex justify-between bg-gray-50 rounded-lg px-4 py-2">
+                      <span>
+                        {i + 1}. {d.name} — ${Number(d.current_balance).toFixed(2)}
+                      </span>
+                      <span className={d.payoffMonth === 0 ? 'text-red-600 font-medium' : 'text-gray-700'}>
+                        {d.payoffMonth === 0
+                          ? t('debts.simulator.notPaidOff')
+                          : `${t('debts.simulator.paidOffMonth')} ${d.payoffMonth}`}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       <div className="bg-white rounded-lg shadow overflow-x-auto">
         {allDebts.length > 0 ? (

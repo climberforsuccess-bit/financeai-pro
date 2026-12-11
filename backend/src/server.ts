@@ -2,10 +2,11 @@ import express from 'express'
 import cors from 'cors'
 import dotenv from 'dotenv'
 import dashboardRoutes from './routes/dashboard.js'
-import debtsRoutes from './routes/debts.js'
-import transactionsRoutes from './routes/transactions.js'
+import debtRoutes from './routes/debt.js'
+import transactionRoutes from './routes/transaction.js'
 import cardsRoutes from './routes/cards.js'
 import reportsRoutes from './routes/reports.js'
+import aiRoutes from './routes/aiRoutes.js'
 import { authMiddleware } from './middleware/auth.js'
 import { initializeSupabase } from './utils/supabase.js'
 
@@ -29,10 +30,13 @@ app.use(express.json())
     await initializeSupabase()
 
     app.use('/api/dashboard', authMiddleware, dashboardRoutes)
-    app.use('/api/debts', authMiddleware, debtsRoutes)
-    app.use('/api/transactions', authMiddleware, transactionsRoutes)
+    app.use('/api/debts', authMiddleware, debtRoutes)
+    app.use('/api/debt', authMiddleware, debtRoutes)
+    app.use('/api/transactions', authMiddleware, transactionRoutes)
+    app.use('/api/transaction', authMiddleware, transactionRoutes)
     app.use('/api/cards', authMiddleware, cardsRoutes)
     app.use('/api/reports', authMiddleware, reportsRoutes)
+    app.use('/api/ai', authMiddleware, aiRoutes)
 
     app.get('/health', (req, res) => {
       res.json({ status: 'OK' })

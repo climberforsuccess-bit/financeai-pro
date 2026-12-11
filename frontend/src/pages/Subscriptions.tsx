@@ -109,6 +109,7 @@ export default function Subscriptions() {
         .from('subscriptions')
         .update(payload)
         .eq('id', editingId)
+        .eq('profile_id', user.id)
       if (!error) {
         fetchSubscriptions()
         setEditingId(null)
@@ -146,8 +147,9 @@ export default function Subscriptions() {
   }
 
   const handleDelete = async (id: string) => {
+    if (!user?.id) return
     if (confirm(language === 'es' ? '¿Eliminar suscripción?' : 'Delete subscription?')) {
-      await supabase.from('subscriptions').delete().eq('id', id)
+      await supabase.from('subscriptions').delete().eq('id', id).eq('profile_id', user.id)
       fetchSubscriptions()
     }
   }
