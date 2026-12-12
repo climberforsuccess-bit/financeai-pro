@@ -72,8 +72,13 @@ export default function Login() {
     setLoading(true)
 
     try {
-      await signup(email, password, fullName)
-      
+      const result: any = await signup(email, password, fullName)
+      if (result?.needsConfirmation) {
+        setNotice('Cuenta creada. Te enviamos un correo de confirmación: ábrelo y pulsa el enlace para entrar. Revisa también spam.')
+        setTab('login')
+        return
+      }
+
       // Login automático después del signup
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email,

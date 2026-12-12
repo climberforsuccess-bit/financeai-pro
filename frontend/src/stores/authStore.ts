@@ -26,7 +26,7 @@ interface AuthState {
   error: string | null
   initAuth: () => Promise<void>
   login: (email: string, password: string) => Promise<void>
-  signup: (email: string, password: string, fullName: string) => Promise<void>
+  signup: (email: string, password: string, fullName: string) => Promise<{ needsConfirmation?: boolean } | void>
   logout: () => Promise<void>
 }
 
@@ -146,6 +146,11 @@ export const useAuthStore = create<AuthState>()(
 
           if (error) throw error
           if (!user?.id) throw new Error('No user created')
+
+          // Con confirmación de correo no hay sesión todavía: el perfil lo
+          // crea el trigger y el nombre se completa al primer inicio.
+          const { data: { session: signupSession } } = await supabase.auth.getSession()
+          if (!signupSession) return { needsConfirmation: true }
 
           // El trigger on_auth_user_created ya crea el perfil al registrarse;
           // upsert evita el choque por duplicado y completa nombre/correo
