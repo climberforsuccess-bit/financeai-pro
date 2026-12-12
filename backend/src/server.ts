@@ -16,7 +16,13 @@ const app = express()
 const PORT = process.env.PORT || 3001
 
 const corsOptions = {
-  origin: ['http://localhost:3000', 'http://localhost:3001'],
+  origin: [
+    'http://localhost:3000',
+    'http://localhost:3001',
+    'http://localhost:5173',
+    ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
+    /\.vercel\.app$/,
+  ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
@@ -42,11 +48,15 @@ app.use(express.json())
       res.json({ status: 'OK' })
     })
 
-    app.listen(PORT, () => {
-      console.log(`🚀 Backend running at http://localhost:${PORT}`)
-    })
+    if (!process.env.VERCEL) {
+      app.listen(PORT, () => {
+        console.log(`🚀 Backend running at http://localhost:${PORT}`)
+      })
+    }
   } catch (error) {
     console.error('❌ Failed to start server:', error)
     process.exit(1)
   }
 })()
+
+export default app

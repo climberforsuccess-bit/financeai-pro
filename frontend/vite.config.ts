@@ -12,9 +12,9 @@ export default defineConfig({
       manifest: {
         name: 'FinanceAI Pro',
         short_name: 'FinanceAI',
-        description: 'Premium personal finance platform',
-        theme_color: '#ffffff',
-        background_color: '#ffffff',
+        description: 'Toma el control de tus finanzas con IA',
+        theme_color: '#081426',
+        background_color: '#081426',
         display: 'standalone',
         scope: '/',
         start_url: '/',
