@@ -3,12 +3,22 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuthStore } from '../stores/authStore'
 
+function translateError(message: string): string {
+  if (/invalid login credentials/i.test(message)) return 'Correo o contraseña incorrectos.'
+  if (/user already registered/i.test(message)) return 'Ese correo ya tiene una cuenta. Inicia sesión.'
+  if (/password should be at least/i.test(message)) return 'La contraseña debe tener al menos 6 caracteres.'
+  if (/email not confirmed/i.test(message)) return 'Confirma tu correo antes de entrar. Revisa tu bandeja.'
+  if (/rate limit|too many/i.test(message)) return 'Demasiados intentos. Espera unos minutos y vuelve a probar.'
+  return message
+}
+
 export default function Login() {
   const [tab, setTab] = useState<'login' | 'signup'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
   const { initAuth, signup } = useAuthStore()
@@ -29,7 +39,28 @@ export default function Login() {
       await initAuth()
       navigate('/dashboard')
     } catch (err: any) {
-      setError(err.message || 'Error al iniciar sesión')
+      setError(translateError(err.message || 'Error al iniciar sesión'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleForgotPassword = async () => {
+    setError('')
+    setNotice('')
+    if (!email) {
+      setError('Escribe tu correo arriba y luego pulsa ¿Olvidaste tu contraseña?')
+      return
+    }
+    setLoading(true)
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      })
+      if (resetError) throw resetError
+      setNotice('Si ese correo tiene cuenta, te enviamos un enlace para crear una contraseña nueva.')
+    } catch (err: any) {
+      setError(translateError(err.message || 'No se pudo enviar el enlace'))
     } finally {
       setLoading(false)
     }
@@ -54,7 +85,7 @@ export default function Login() {
       await initAuth()
       navigate('/dashboard')
     } catch (err: any) {
-      setError(err.message || 'Error al registrarse')
+      setError(translateError(err.message || 'Error al registrarse'))
     } finally {
       setLoading(false)
     }
@@ -101,6 +132,12 @@ export default function Login() {
           </div>
         )}
 
+        {notice && (
+          <div className="bg-green-50 border border-green-200 rounded-lg p-3 mb-4 text-green-700 text-sm">
+            {notice}
+          </div>
+        )}
+
         {/* Login Form */}
         {tab === 'login' && (
           <form onSubmit={handleLogin} className="space-y-4">
@@ -133,6 +170,15 @@ export default function Login() {
             >
               {loading ? 'Ingresando...' : 'Ingresar'}
             </button>
+
+            <button
+              type="button"
+              onClick={handleForgotPassword}
+              disabled={loading}
+              className="w-full text-sm text-blue-600 hover:underline"
+            >
+              ¿Olvidaste tu contraseña?
+            </button>
           </form>
         )}
 
@@ -164,7 +210,7 @@ export default function Login() {
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Contraseña</label>
               <input
-                type="password"
+                type="password" minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"

@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { useAuthStore } from '../stores/authStore'
+import { supabase } from '../lib/supabase'
 
 // Conecta directamente al backend en 3001
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001'
@@ -11,16 +12,14 @@ const apiClient = axios.create({
   },
 })
 
-// Interceptor para agregar token JWT de Supabase
-apiClient.interceptors.request.use((config) => {
-  const session = useAuthStore.getState().session
-  
-  console.log('=== API Request ===')
-  console.log('Full URL:', `${config.baseURL}${config.url}`)
-  console.log('Token:', session?.access_token ? 'EXISTS' : 'MISSING')
-  
-  if (session?.access_token) {
-    config.headers.Authorization = `Bearer ${session.access_token}`
+// Interceptor para agregar token JWT de Supabase.
+// Se pide la sesión fresca a Supabase en cada llamada: el access_token vence
+// (~1 h) y el guardado en el store quedaba viejo, causando 401 y expulsión.
+apiClient.interceptors.request.use(async (config) => {
+  const { data: { session } } = await supabase.auth.getSession()
+  const token = session?.access_token || useAuthStore.getState().session?.access_token
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
   }
   return config
 })

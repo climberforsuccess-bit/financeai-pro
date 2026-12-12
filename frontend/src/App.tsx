@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useAuthStore } from './stores/authStore'
 import Layout from './components/Layout'
 import Login from './pages/Login'
+import ResetPassword from './pages/ResetPassword'
 import Dashboard from './pages/Dashboard'
 import Transactions from './pages/Transactions'
 import Debts from './pages/Debts'
@@ -17,8 +18,8 @@ import { useEffect } from 'react'
 const queryClient = new QueryClient()
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user } = useAuthStore()
-  return user ? <Layout>{children}</Layout> : <Navigate to="/login" />
+  const { user, session } = useAuthStore()
+  return user || session ? <Layout>{children}</Layout> : <Navigate to="/login" />
 }
 
 export default function App() {
@@ -44,6 +45,7 @@ export default function App() {
       <Router>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           
           <Route
             path="/dashboard"

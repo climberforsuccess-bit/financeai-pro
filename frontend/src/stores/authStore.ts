@@ -40,14 +40,43 @@ export const useAuthStore = create<AuthState>()(
 
       initAuth: async () => {
         try {
+          // Mantener el store sincronizado cuando Supabase refresca el token
+          // o la sesión se cierra en otra pestaña.
+          supabase.auth.onAuthStateChange((_event, session) => {
+            if (!session) {
+              set({ user: null, session: null, loading: false })
+            } else {
+              set((state) => ({
+                session: {
+                  access_token: session.access_token,
+                  refresh_token: session.refresh_token || '',
+                  user: { id: session.user.id, email: session.user.email || '' },
+                },
+                user: state.user,
+                loading: false,
+              }))
+            }
+          })
+
           const { data: { session } } = await supabase.auth.getSession()
 
           if (session?.user?.id) {
-            const { data: profile } = await supabase
+            let { data: profile } = await supabase
               .from('profiles')
               .select('*')
               .eq('id', session.user.id)
               .single()
+
+            // Sesión válida sin perfil (trigger falló o usuario viejo):
+            // crearlo en vez de expulsar al usuario a /login.
+            if (!profile) {
+              const { data: created } = await supabase
+                .from('profiles')
+                .upsert([{ id: session.user.id, email: session.user.email || '', full_name: '', currency: 'USD', country: 'US' }], { onConflict: 'id' })
+                .select()
+                .single()
+              profile = created
+            }
 
             set({
               session: {
