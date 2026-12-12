@@ -51,12 +51,12 @@ export default function AIAssistant() {
 
   return (
     <div className="p-8 max-w-6xl mx-auto">
-      <h1 className="text-4xl font-bold text-gray-900 mb-2">
+      <h1 className="text-4xl font-bold text-white mb-2">
         {t('ai.title')}
       </h1>
-      <p className="text-gray-600 mb-8">{t('ai.subtitle')}</p>
+      <p className="text-slate-300 mb-8">{t('ai.subtitle')}</p>
 
-      <div className="bg-white rounded-lg shadow p-6">
+      <div className="bg-[#0e2140] rounded-lg shadow p-6">
         <button
           onClick={handleGenerate}
           disabled={loading}
@@ -64,7 +64,7 @@ export default function AIAssistant() {
         >
           {loading ? t('ai.generating') : t('ai.generate')}
         </button>
-        <p className="text-xs text-gray-500 mt-2">{t('ai.note')}</p>
+        <p className="text-xs text-slate-400 mt-2">{t('ai.note')}</p>
 
         {error && (
           <p className="mt-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
@@ -73,7 +73,7 @@ export default function AIAssistant() {
         )}
 
         {!error && !loading && !insights && (
-          <p className="mt-4 text-gray-500">{t('ai.noInsights')}</p>
+          <p className="mt-4 text-slate-400">{t('ai.noInsights')}</p>
         )}
 
         {insights && insights.length > 0 && (
@@ -88,7 +88,7 @@ export default function AIAssistant() {
                   </span>
                   <span className="font-semibold">{insight.title}</span>
                 </div>
-                <p className="text-gray-700">{insight.message}</p>
+                <p className="text-slate-200">{insight.message}</p>
               </li>
             ))}
           </ul>
@@ -96,7 +96,7 @@ export default function AIAssistant() {
 
         {actions.length > 0 && (
           <div className="mt-8">
-            <h2 className="text-xl font-bold text-gray-900 mb-3">
+            <h2 className="text-xl font-bold text-white mb-3">
               {language === 'es' ? 'Centro de acciones' : 'Action Center'}
             </h2>
             <ul className="space-y-3">
@@ -111,12 +111,12 @@ export default function AIAssistant() {
                       </span>
                       <span className="font-semibold">{action.title}</span>
                     </div>
-                    <p className="text-gray-700">{action.detail}</p>
+                    <p className="text-slate-200">{action.detail}</p>
                   </div>
                   {action.impactMonthly > 0 && (
-                    <span className="shrink-0 font-bold text-gray-900">
+                    <span className="shrink-0 font-bold text-white">
                       ${action.impactMonthly}
-                      <span className="text-xs font-normal text-gray-500">/mes</span>
+                      <span className="text-xs font-normal text-slate-400">/mes</span>
                     </span>
                   )}
                 </li>

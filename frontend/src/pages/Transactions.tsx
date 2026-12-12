@@ -172,34 +172,58 @@ export default function Transactions() {
   if (loading) return <div className="p-8">{t('common.loading')}</div>
   if (error) return <div className="p-8 text-red-600">{t('common.error')}: {error}</div>
 
+  const exportCsv = () => {
+    const header = 'fecha,descripcion,comercio,categoria,tipo,monto'
+    const rows = filteredTransactions.map(tx =>
+      [tx.date, `"${(tx.description || '').replace(/"/g, '""')}"`, `"${(tx.merchant || '').replace(/"/g, '""')}"`, tx.category, tx.type, tx.amount].join(',')
+    )
+    const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'transacciones-financeai.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <div className="p-8 max-w-6xl mx-auto">
       <div className="flex justify-between items-center mb-8">
-        <h1 className="text-4xl font-bold text-gray-900">{t('transactions.title')}</h1>
+        <h1 className="text-4xl font-bold text-white">{t('transactions.title')}</h1>
         <button
           onClick={() => {
             resetForm()
             setShowForm(true)
           }}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2"
+          className="bg-cyan-300 text-[#081426] font-bold px-4 py-2 rounded-lg hover:bg-cyan-200 flex items-center gap-2"
         >
           <Plus size={20} /> {t('transactions.addNew')}
         </button>
+        <button
+          onClick={exportCsv}
+          className="ml-3 bg-[#0e2140] border border-cyan-300/40 text-cyan-200 font-semibold px-4 py-2 rounded-lg hover:bg-[#12294d]"
+        >
+          Exportar CSV
+        </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 mb-8">
-        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-          <p className="text-green-600 text-sm font-medium">{t('transactions.incomeTotal')}</p>
-          <p className="text-2xl font-bold text-green-700">${totalIncome.toFixed(2)}</p>
+      <div className="grid gap-4 sm:grid-cols-3 mb-8">
+        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
+          <p className="text-xs uppercase tracking-widest text-slate-400">{t('transactions.incomeTotal')}</p>
+          <p className="mt-2 text-3xl font-extrabold text-green-400">${totalIncome.toFixed(2)}</p>
         </div>
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-          <p className="text-red-600 text-sm font-medium">{t('transactions.expenseTotal')}</p>
-          <p className="text-2xl font-bold text-red-700">${totalExpense.toFixed(2)}</p>
+        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
+          <p className="text-xs uppercase tracking-widest text-slate-400">{t('transactions.expenseTotal')}</p>
+          <p className="mt-2 text-3xl font-extrabold text-red-400">${totalExpense.toFixed(2)}</p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
+          <p className="text-xs uppercase tracking-widest text-slate-400">Balance</p>
+          <p className={`mt-2 text-3xl font-extrabold ${totalIncome - totalExpense >= 0 ? 'text-cyan-300' : 'text-red-400'}`}>${(totalIncome - totalExpense).toFixed(2)}</p>
         </div>
       </div>
 
       {showForm && (
-        <div className="bg-white rounded-lg shadow p-6 mb-8">
+        <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
           <h2 className="text-2xl font-bold mb-6">{editingId ? t('transactions.editTitle') : t('transactions.newTitle')}</h2>
           <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
@@ -307,7 +331,7 @@ export default function Transactions() {
                   setShowForm(false)
                   resetForm()
                 }}
-                className="bg-gray-300 text-gray-800 px-6 py-2 rounded hover:bg-gray-400"
+                className="bg-gray-300 text-slate-100 px-6 py-2 rounded hover:bg-gray-400"
               >
                 {t('common.cancel')}
               </button>
@@ -316,7 +340,7 @@ export default function Transactions() {
         </div>
       )}
 
-      <div className="bg-white rounded-lg shadow p-4 mb-8">
+      <div className="bg-[#0e2140] rounded-lg shadow p-4 mb-8">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           <input
             type="text"
@@ -363,9 +387,9 @@ export default function Transactions() {
         </div>
       </div>
 
-      <div className="bg-white rounded-lg shadow overflow-hidden">
+      <div className="bg-[#0e2140] rounded-lg shadow overflow-hidden">
         <table className="w-full text-sm">
-          <thead className="bg-gray-100 border-b">
+          <thead className="bg-[#12294d] border-b">
             <tr>
               <th className="text-left py-3 px-4 font-medium">{t('transactions.description')}</th>
               <th className="text-left py-3 px-4 font-medium">{t('transactions.category')}</th>
@@ -379,19 +403,19 @@ export default function Transactions() {
           <tbody>
             {filteredTransactions.length > 0 ? (
               filteredTransactions.map((tx) => (
-                <tr key={tx.id} className="border-b hover:bg-gray-50">
+                <tr key={tx.id} className="border-b hover:bg-[#0a1a33]">
                   <td className="py-3 px-4">{tx.description}</td>
                   <td className="py-3 px-4">{translateCategory(tx.category)}</td>
                   <td className="py-3 px-4">{tx.merchant || '-'}</td>
-                  <td className="py-3 px-4"><span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">{translatePaymentMethod(tx.payment_method || 'other')}</span></td>
+                  <td className="py-3 px-4"><span className="text-xs bg-cyan-300/15 text-blue-800 px-2 py-1 rounded">{translatePaymentMethod(tx.payment_method || 'other')}</span></td>
                   <td className={`text-right py-3 px-4 font-semibold ${tx.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
                     {tx.type === 'income' ? '+' : '-'}${tx.amount.toFixed(2)}
                   </td>
-                  <td className="py-3 px-4 text-gray-500">{new Date(tx.date).toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US')}</td>
+                  <td className="py-3 px-4 text-slate-400">{new Date(tx.date).toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US')}</td>
                   <td className="py-3 px-4 text-center flex gap-2 justify-center">
                     <button
                       onClick={() => handleEdit(tx)}
-                      className="text-blue-600 hover:text-blue-800"
+                      className="text-cyan-300 hover:text-blue-800"
                     >
                       <Edit2 size={18} />
                     </button>
@@ -406,7 +430,7 @@ export default function Transactions() {
               ))
             ) : (
               <tr>
-                <td colSpan={7} className="py-8 text-center text-gray-500">
+                <td colSpan={7} className="py-8 text-center text-slate-400">
                   {t('dashboard.noTransactions')}
                 </td>
               </tr>

@@ -7,6 +7,8 @@ import apiClient from '../services/apiClient'
 import {
   calculateAvalancheStrategy,
   calculateSnowballStrategy,
+  calculateConsolidationStrategy,
+  calculateHybridStrategy,
   PayoffPlan,
   SimulatableDebt,
 } from '../lib/debt-strategies'
@@ -53,7 +55,7 @@ export default function Debts() {
   const [submitting, setSubmitting] = useState(false)
   const [selectedDebt, setSelectedDebt] = useState<Debt | null>(null)
   const [monthlyBudget, setMonthlyBudget] = useState('')
-  const [strategy, setStrategy] = useState<'avalanche' | 'snowball'>('avalanche')
+  const [strategy, setStrategy] = useState<'avalanche' | 'snowball' | 'consolidation' | 'hybrid'>('avalanche')
   const [simPlan, setSimPlan] = useState<PayoffPlan | null>(null)
   const [simOther, setSimOther] = useState<PayoffPlan | null>(null)
   const [simError, setSimError] = useState<string | null>(null)
@@ -172,7 +174,7 @@ export default function Debts() {
   const getProgressColor = (progress: number): string => {
     if (progress < 25) return 'bg-red-500'
     if (progress < 50) return 'bg-yellow-500'
-    if (progress < 75) return 'bg-blue-500'
+    if (progress < 75) return 'bg-cyan-400'
     return 'bg-green-500'
   }
 
@@ -208,6 +210,10 @@ export default function Debts() {
   ]
 
   const totalDebt = allDebts.reduce((sum, d) => sum + Number(d.current_balance), 0)
+  const totalOriginal = allDebts.reduce((sum, d) => sum + Number(d.total_amount || d.current_balance), 0)
+  const totalPaid = Math.max(0, totalOriginal - totalDebt)
+  const paidPct = totalOriginal > 0 ? Math.min(100, (totalPaid / totalOriginal) * 100) : 0
+  const activeDebts = allDebts.filter((d) => Number(d.current_balance) > 0).length
 
   // --- Simulador de pago de deudas (Puerta A) ---
   // Las tarjetas no traen pago mínimo en esta app: se simulan con mínimo 0.
@@ -234,14 +240,17 @@ export default function Debts() {
       return
     }
     setSimError(null)
-    const plan =
-      strategy === 'avalanche'
-        ? calculateAvalancheStrategy(simulatableDebts, budget)
-        : calculateSnowballStrategy(simulatableDebts, budget)
-    const other =
-      strategy === 'avalanche'
-        ? calculateSnowballStrategy(simulatableDebts, budget)
-        : calculateAvalancheStrategy(simulatableDebts, budget)
+    const calc = {
+      avalanche: calculateAvalancheStrategy,
+      snowball: calculateSnowballStrategy,
+      consolidation: calculateConsolidationStrategy,
+      hybrid: calculateHybridStrategy,
+    }[strategy]
+    const plan = calc(simulatableDebts, budget)
+    // Comparación honesta: siempre contra avalancha (la de menor interés)
+    const other = strategy === 'avalanche'
+      ? calculateSnowballStrategy(simulatableDebts, budget)
+      : calculateAvalancheStrategy(simulatableDebts, budget)
     setSimPlan(plan)
     setSimOther(other)
   }
@@ -280,31 +289,76 @@ export default function Debts() {
     <div className="p-8 max-w-6xl mx-auto">
       <div className="flex justify-between items-center mb-8">
         <div>
-          <h1 className="text-4xl font-bold text-gray-900">{t('debts.title')}</h1>
-          <p className="text-gray-600 mt-2">Total: ${totalDebt.toFixed(2)}</p>
+          <h1 className="text-4xl font-bold text-white">{t('debts.title')}</h1>
+          <p className="text-slate-300 mt-2">Total: ${totalDebt.toFixed(2)}</p>
         </div>
         <div className="flex gap-4">
           <LanguageToggle />
           <button
             onClick={() => setShowForm(!showForm)}
-            className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+            className="bg-cyan-300 text-[#081426] font-bold px-4 py-2 rounded-lg hover:bg-cyan-200"
           >
             + {t('debts.addDebt')}
           </button>
         </div>
       </div>
 
+      {/* KPI + progreso, como la pantalla Salir de Deudas de la antigua */}
+      <div className="grid gap-4 sm:grid-cols-3 mb-6">
+        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
+          <p className="text-xs uppercase tracking-widest text-slate-400">Deuda total</p>
+          <p className="mt-2 text-3xl font-extrabold text-red-400">${totalDebt.toLocaleString('en-US', { maximumFractionDigits: 0 })}</p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
+          <p className="text-xs uppercase tracking-widest text-slate-400">Pago mínimo total</p>
+          <p className="mt-2 text-3xl font-extrabold text-orange-400">${totalMinimums.toLocaleString('en-US', { maximumFractionDigits: 0 })}</p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
+          <p className="text-xs uppercase tracking-widest text-slate-400">Deudas activas</p>
+          <p className="mt-2 text-3xl font-extrabold text-cyan-300">{activeDebts}</p>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-cyan-300/20 bg-[#0e2140] p-6 mb-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h2 className="text-xl font-bold text-white">Progreso para salir de deudas</h2>
+          <span className="rounded-md bg-green-400/15 px-2 py-1 text-sm font-bold text-green-300">{paidPct.toFixed(0)}%</span>
+        </div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+          <div className="rounded-xl border-l-4 border-cyan-300 bg-[#0a1a33] p-4">
+            <p className="text-xs uppercase tracking-widest text-slate-400">Pagado</p>
+            <p className="mt-1 text-xl font-bold text-cyan-200">${totalPaid.toLocaleString('en-US', { maximumFractionDigits: 0 })}</p>
+          </div>
+          <div className="rounded-xl border-l-4 border-cyan-300 bg-[#0a1a33] p-4">
+            <p className="text-xs uppercase tracking-widest text-slate-400">Falta</p>
+            <p className="mt-1 text-xl font-bold text-cyan-200">${totalDebt.toLocaleString('en-US', { maximumFractionDigits: 0 })}</p>
+          </div>
+          <div className="rounded-xl border-l-4 border-cyan-300 bg-[#0a1a33] p-4">
+            <p className="text-xs uppercase tracking-widest text-slate-400">Estimado</p>
+            <p className="mt-1 text-xl font-bold text-cyan-200">{simPlan ? formatMonths(simPlan.totalMonths) : 'Simula abajo'}</p>
+          </div>
+        </div>
+        <div className="mt-5 h-3 overflow-hidden rounded-full bg-[#0a1a33]">
+          <div className="h-full rounded-full bg-gradient-to-r from-green-400 to-cyan-300 transition-all" style={{ width: `${paidPct}%` }} />
+        </div>
+        <p className="mt-4 text-sm text-slate-300">
+          {totalDebt <= 0
+            ? 'Sin deudas activas. Ese es el destino.'
+            : `Vas ${paidPct.toFixed(0)}% del camino. Mantén el ritmo y ataca primero la deuda que más interés te cobra.`}
+        </p>
+      </div>
+
       {showForm && (
-        <div className="bg-white rounded-lg shadow p-6 mb-8">
+        <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
           <h2 className="text-xl font-bold mb-4">{t('debts.addDebt')}</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('debts.name')} *</label>
+              <label className="block text-sm font-medium text-slate-200 mb-1">{t('debts.name')} *</label>
               <input
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
                 placeholder="e.g., Auto Loan"
                 required
               />
@@ -312,12 +366,12 @@ export default function Debts() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Total Deuda *</label>
+                <label className="block text-sm font-medium text-slate-200 mb-1">Total Deuda *</label>
                 <input
                   type="number"
                   value={formData.total_amount}
                   onChange={(e) => setFormData({ ...formData, total_amount: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
                   placeholder="0.00"
                   step="0.01"
                   required
@@ -325,12 +379,12 @@ export default function Debts() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Balance Actual *</label>
+                <label className="block text-sm font-medium text-slate-200 mb-1">Balance Actual *</label>
                 <input
                   type="number"
                   value={formData.current_balance}
                   onChange={(e) => setFormData({ ...formData, current_balance: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
                   placeholder="0.00"
                   step="0.01"
                   required
@@ -340,24 +394,24 @@ export default function Debts() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Ya Pagado</label>
+                <label className="block text-sm font-medium text-slate-200 mb-1">Ya Pagado</label>
                 <input
                   type="number"
                   value={formData.amount_paid}
                   onChange={(e) => setFormData({ ...formData, amount_paid: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
                   placeholder="0.00"
                   step="0.01"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">{t('debts.interestRate')} (%)</label>
+                <label className="block text-sm font-medium text-slate-200 mb-1">{t('debts.interestRate')} (%)</label>
                 <input
                   type="number"
                   value={formData.interest_rate}
                   onChange={(e) => setFormData({ ...formData, interest_rate: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
                   placeholder="0.00"
                   step="0.01"
                 />
@@ -365,11 +419,11 @@ export default function Debts() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">{t('debts.type')}</label>
+              <label className="block text-sm font-medium text-slate-200 mb-1">{t('debts.type')}</label>
               <select
                 value={formData.debt_type}
                 onChange={(e) => setFormData({ ...formData, debt_type: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
               >
                 <option value="personal_loan">{t('debtType.personal_loan')}</option>
                 <option value="auto_loan">{t('debtType.auto_loan')}</option>
@@ -391,7 +445,7 @@ export default function Debts() {
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="flex-1 bg-gray-300 text-gray-900 px-6 py-2 rounded-lg hover:bg-gray-400"
+                className="flex-1 bg-gray-300 text-white px-6 py-2 rounded-lg hover:bg-gray-400"
               >
                 {t('debts.cancel')}
               </button>
@@ -401,46 +455,48 @@ export default function Debts() {
       )}
 
       {/* Simulador de pago de deudas */}
-      <div className="bg-white rounded-lg shadow p-6 mb-8">
+      <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
         <h2 className="text-xl font-bold mb-4">{t('debts.simulator.title')}</h2>
         {simulatableDebts.length === 0 ? (
-          <p className="text-gray-500">{t('debts.simulator.noDebts')}</p>
+          <p className="text-slate-400">{t('debts.simulator.noDebts')}</p>
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-slate-200 mb-1">
                   {t('debts.simulator.monthlyBudget')}
                 </label>
                 <input
                   type="number"
                   value={monthlyBudget}
                   onChange={(e) => setMonthlyBudget(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
                   placeholder="1000.00"
                   step="0.01"
                   min="0"
                 />
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-slate-400 mt-1">
                   {t('debts.simulator.minimumsTotal')}: ${totalMinimums.toFixed(2)}
                 </p>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="block text-sm font-medium text-slate-200 mb-1">
                   {t('debts.simulator.strategy')}
                 </label>
                 <select
                   value={strategy}
-                  onChange={(e) => setStrategy(e.target.value as 'avalanche' | 'snowball')}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  onChange={(e) => setStrategy(e.target.value as 'avalanche' | 'snowball' | 'consolidation' | 'hybrid')}
+                  className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
                 >
                   <option value="avalanche">{t('debts.simulator.avalanche')}</option>
                   <option value="snowball">{t('debts.simulator.snowball')}</option>
+                  <option value="hybrid">Híbrida (tasa alta primero, luego saldo)</option>
+                  <option value="consolidation">Consolidación (una sola deuda)</option>
                 </select>
               </div>
               <button
                 onClick={handleSimulate}
-                className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700"
+                className="bg-cyan-300 text-[#081426] font-bold px-6 py-2 rounded-lg hover:bg-cyan-200"
               >
                 {t('debts.simulator.calculate')}
               </button>
@@ -458,17 +514,38 @@ export default function Debts() {
                   </p>
                 )}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                  <div className="bg-gray-50 rounded-lg p-4">
-                    <p className="text-sm text-gray-600">{t('debts.simulator.monthsToPayoff')}</p>
+                  <div className="bg-[#0a1a33] rounded-lg p-4">
+                    <p className="text-sm text-slate-300">{t('debts.simulator.monthsToPayoff')}</p>
                     <p className="text-2xl font-bold">{formatMonths(simPlan.totalMonths)}</p>
                   </div>
-                  <div className="bg-gray-50 rounded-lg p-4">
-                    <p className="text-sm text-gray-600">{t('debts.simulator.totalInterest')}</p>
+                  <div className="bg-[#0a1a33] rounded-lg p-4">
+                    <p className="text-sm text-slate-300">{t('debts.simulator.totalInterest')}</p>
                     <p className="text-2xl font-bold text-red-600">${simPlan.totalInterestPaid.toFixed(2)}</p>
                   </div>
-                  <div className="bg-gray-50 rounded-lg p-4">
-                    <p className="text-sm text-gray-600">{t('debts.simulator.totalPaid')}</p>
+                  <div className="bg-[#0a1a33] rounded-lg p-4">
+                    <p className="text-sm text-slate-300">{t('debts.simulator.totalPaid')}</p>
                     <p className="text-2xl font-bold">${(totalDebt + simPlan.totalInterestPaid).toFixed(2)}</p>
+                  </div>
+                </div>
+                {/* Ventaja / desventaja de la estrategia, como la antigua */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                  <div className="rounded-xl border-t-4 border-green-400 bg-[#0a1a33] p-4">
+                    <p className="text-xs uppercase tracking-widest text-slate-400">Ventaja</p>
+                    <p className="mt-2 font-semibold text-white">
+                      {strategy === 'avalanche' && 'Menor interés total pagado: atacas primero la tasa más alta.'}
+                      {strategy === 'snowball' && 'Victorias rápidas: eliminas deudas pequeñas y ganas motivación.'}
+                      {strategy === 'hybrid' && 'Equilibrio: primero las tasas altas (>15%), después victorias por saldo.'}
+                      {strategy === 'consolidation' && 'Un solo pago y una sola fecha: simplicidad total.'}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border-t-4 border-orange-400 bg-[#0a1a33] p-4">
+                    <p className="text-xs uppercase tracking-widest text-slate-400">Desventaja</p>
+                    <p className="mt-2 font-semibold text-white">
+                      {strategy === 'avalanche' && 'Menos motivación inicial: la primera deuda puede tardar en caer.'}
+                      {strategy === 'snowball' && 'Pagas más interés total que con avalancha.'}
+                      {strategy === 'hybrid' && 'Ni el mínimo interés ni la victoria más rápida: término medio.'}
+                      {strategy === 'consolidation' && 'Depende de la tasa que te aprueben; aquí se simula con tu tasa promedio ponderada.'}
+                    </p>
                   </div>
                 </div>
                 <p className="mb-4 text-green-700 font-medium">
@@ -478,11 +555,11 @@ export default function Debts() {
                 <h3 className="text-lg font-semibold mb-2">{t('debts.simulator.payoffOrder')}</h3>
                 <ol className="space-y-2">
                   {simPlan.debts.map((d, i) => (
-                    <li key={d.id} className="flex justify-between bg-gray-50 rounded-lg px-4 py-2">
+                    <li key={d.id} className="flex justify-between bg-[#0a1a33] rounded-lg px-4 py-2">
                       <span>
                         {i + 1}. {d.name} — ${Number(d.current_balance).toFixed(2)}
                       </span>
-                      <span className={d.payoffMonth === 0 ? 'text-red-600 font-medium' : 'text-gray-700'}>
+                      <span className={d.payoffMonth === 0 ? 'text-red-600 font-medium' : 'text-slate-200'}>
                         {d.payoffMonth === 0
                           ? t('debts.simulator.notPaidOff')
                           : `${t('debts.simulator.paidOffMonth')} ${d.payoffMonth}`}
@@ -496,18 +573,18 @@ export default function Debts() {
         )}
       </div>
 
-      <div className="bg-white rounded-lg shadow overflow-x-auto">
+      <div className="bg-[#0e2140] rounded-lg shadow overflow-x-auto">
         {allDebts.length > 0 ? (
           <table className="w-full text-sm">
-            <thead className="border-b bg-gray-50">
+            <thead className="border-b bg-[#0a1a33]">
               <tr>
-                <th className="text-left py-3 px-4 font-medium text-gray-700">{t('debts.name')}</th>
-                <th className="text-left py-3 px-4 font-medium text-gray-700">{t('debts.type')}</th>
-                <th className="text-right py-3 px-4 font-medium text-gray-700">Total / Límite</th>
-                <th className="text-right py-3 px-4 font-medium text-gray-700">Pagado / Disponible</th>
-                <th className="text-right py-3 px-4 font-medium text-gray-700">Falta / Balance</th>
-                <th className="text-center py-3 px-4 font-medium text-gray-700">Progreso</th>
-                <th className="text-left py-3 px-4 font-medium text-gray-700">{t('debts.status')}</th>
+                <th className="text-left py-3 px-4 font-medium text-slate-200">{t('debts.name')}</th>
+                <th className="text-left py-3 px-4 font-medium text-slate-200">{t('debts.type')}</th>
+                <th className="text-right py-3 px-4 font-medium text-slate-200">Total / Límite</th>
+                <th className="text-right py-3 px-4 font-medium text-slate-200">Pagado / Disponible</th>
+                <th className="text-right py-3 px-4 font-medium text-slate-200">Falta / Balance</th>
+                <th className="text-center py-3 px-4 font-medium text-slate-200">Progreso</th>
+                <th className="text-left py-3 px-4 font-medium text-slate-200">{t('debts.status')}</th>
               </tr>
             </thead>
             <tbody>
@@ -520,7 +597,7 @@ export default function Debts() {
                 return (
                   <tr 
                     key={debt.id} 
-                    className="border-b hover:bg-blue-50 transition cursor-pointer"
+                    className="border-b hover:bg-cyan-300/10 transition cursor-pointer"
                     onClick={() => !debt.isCard && setSelectedDebt(debt)}
                   >
                     <td className="py-3 px-4 font-medium">
@@ -532,13 +609,13 @@ export default function Debts() {
                     <td className="text-right py-3 px-4 font-semibold text-red-600">${debt.current_balance?.toFixed(2) || '0.00'}</td>
                     <td className="text-center py-3 px-4">
                       <div className="flex items-center justify-center gap-2">
-                        <div className="w-24 bg-gray-200 rounded-full h-2">
+                        <div className="w-24 bg-[#1a3560] rounded-full h-2">
                           <div
                             className={`h-full ${progressColor} rounded-full transition-all`}
                             style={{ width: `${Math.min(progress, 100)}%` }}
                           />
                         </div>
-                        <span className="text-xs font-semibold text-gray-700 w-8">{progress.toFixed(0)}%</span>
+                        <span className="text-xs font-semibold text-slate-200 w-8">{progress.toFixed(0)}%</span>
                       </div>
                     </td>
                     <td className="py-3 px-4">
@@ -552,7 +629,7 @@ export default function Debts() {
             </tbody>
           </table>
         ) : (
-          <div className="p-8 text-center text-gray-500">
+          <div className="p-8 text-center text-slate-400">
             {t('debts.noDebts')}
           </div>
         )}

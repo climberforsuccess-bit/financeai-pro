@@ -52,6 +52,11 @@ export default function Reports() {
   const [reports, setReports] = useState<ReportData[]>([])
   const [selectedReport, setSelectedReport] = useState<ReportData | null>(null)
   const [generatingReport, setGeneratingReport] = useState(false)
+  const [dlMonth, setDlMonth] = useState(new Date().getMonth() + 1)
+  const [dlYear, setDlYear] = useState(new Date().getFullYear())
+  const [dlWholeYear, setDlWholeYear] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [dlFormat, setDlFormat] = useState<'csv' | 'pdf'>('csv')
 
   useEffect(() => {
     if (!session?.access_token) return
@@ -92,6 +97,88 @@ export default function Reports() {
     }
   }
 
+  // Descarga de reporte por mes o año completo (CSV con resumen + detalle)
+  const downloadPeriodReport = async () => {
+    try {
+      setDownloading(true)
+      setError(null)
+      const response = await apiClient.get('/api/transactions')
+      const all = response.data.data || []
+      const inPeriod = all.filter((tx: any) => {
+        const d = new Date(tx.date)
+        return d.getFullYear() === dlYear && (dlWholeYear || d.getMonth() + 1 === dlMonth)
+      })
+      const income = inPeriod.filter((t: any) => t.type === 'income').reduce((a: number, t: any) => a + Number(t.amount), 0)
+      const expenses = inPeriod.filter((t: any) => t.type === 'expense').reduce((a: number, t: any) => a + Number(t.amount), 0)
+      const byCat: Record<string, number> = {}
+      inPeriod.filter((t: any) => t.type === 'expense').forEach((t: any) => { byCat[t.category] = (byCat[t.category] || 0) + Number(t.amount) })
+      const periodLabel = dlWholeYear ? `${dlYear}` : `${dlYear}-${String(dlMonth).padStart(2, '0')}`
+      const lines = [
+        `FinanceAI Pro - Reporte ${periodLabel}`,
+        `Ingresos,${income.toFixed(2)}`,
+        `Gastos,${expenses.toFixed(2)}`,
+        `Balance,${(income - expenses).toFixed(2)}`,
+        '',
+        'Gastos por categoria',
+        ...Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${c},${v.toFixed(2)}`),
+        '',
+        'fecha,descripcion,comercio,categoria,tipo,monto',
+        ...inPeriod.map((tx: any) => [tx.date, `"${(tx.description || '').replace(/"/g, '""')}"`, `"${(tx.merchant || '').replace(/"/g, '""')}"`, tx.category, tx.type, tx.amount].join(',')),
+      ]
+      if (dlFormat === 'csv') {
+        const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `reporte-financeai-${periodLabel}.csv`
+        a.click()
+        URL.revokeObjectURL(url)
+      } else {
+        // PDF: ventana imprimible con la marca; el navegador guarda como PDF
+        const esc = (v: any) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        const catRows = Object.entries(byCat).sort((a, b) => b[1] - a[1])
+          .map(([c, v]) => `<tr><td>${esc(c)}</td><td style="text-align:right">$${v.toFixed(2)}</td></tr>`).join('')
+        const txRows = inPeriod.map((tx: any) =>
+          `<tr><td>${esc(tx.date)}</td><td>${esc(tx.description)}</td><td>${esc(tx.category)}</td><td>${tx.type === 'income' ? 'Ingreso' : 'Gasto'}</td><td style="text-align:right">$${Number(tx.amount).toFixed(2)}</td></tr>`).join('')
+        const w = window.open('', '_blank')
+        if (!w) throw new Error('El navegador bloqueó la ventana del PDF. Permite ventanas emergentes.')
+        w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">
+          <title>Reporte FinanceAI Pro ${periodLabel}</title>
+          <style>
+            body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:40px;color:#0a1a33}
+            header{background:#081426;color:#fff;padding:24px;border-radius:12px}
+            header h1{margin:0;font-size:24px} header p{margin:4px 0 0;color:#67e8f9;letter-spacing:2px;font-size:11px;text-transform:uppercase}
+            .kpis{display:flex;gap:16px;margin:24px 0}
+            .kpi{flex:1;border:1px solid #dbe4f0;border-radius:12px;padding:16px}
+            .kpi span{display:block;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#64748b}
+            .kpi strong{font-size:24px}
+            table{width:100%;border-collapse:collapse;margin:16px 0 32px}
+            th,td{padding:8px;border-bottom:1px solid #e2e8f0;text-align:left;font-size:14px}
+            th{text-transform:uppercase;font-size:11px;letter-spacing:1px;color:#64748b}
+            h2{font-size:18px;margin:24px 0 0}
+            @media print{body{margin:16px}}
+          </style></head><body>
+          <header><h1>FinanceAI Pro</h1><p>Reporte ${periodLabel}</p></header>
+          <div class="kpis">
+            <div class="kpi"><span>Ingresos</span><strong style="color:#16a34a">$${income.toFixed(2)}</strong></div>
+            <div class="kpi"><span>Gastos</span><strong style="color:#dc2626">$${expenses.toFixed(2)}</strong></div>
+            <div class="kpi"><span>Balance</span><strong style="color:#0891b2">$${(income - expenses).toFixed(2)}</strong></div>
+          </div>
+          <h2>Gastos por categoría</h2>
+          <table><tr><th>Categoría</th><th style="text-align:right">Total</th></tr>${catRows || '<tr><td colspan="2">Sin gastos en el período</td></tr>'}</table>
+          <h2>Transacciones (${inPeriod.length})</h2>
+          <table><tr><th>Fecha</th><th>Descripción</th><th>Categoría</th><th>Tipo</th><th style="text-align:right">Monto</th></tr>${txRows || '<tr><td colspan="5">Sin transacciones en el período</td></tr>'}</table>
+          <script>window.onload=()=>window.print()<\/script>
+          </body></html>`)
+        w.document.close()
+      }
+    } catch (err: any) {
+      setError(err.response?.data?.error || err.message)
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   if (loading) {
     return (
       <div className="p-8 flex items-center justify-center min-h-screen">
@@ -99,7 +186,7 @@ export default function Reports() {
           <div className="animate-spin mb-4">
             <div className="h-12 w-12 border-4 border-blue-200 border-t-blue-600 rounded-full mx-auto"></div>
           </div>
-          <p className="text-gray-600">{language === 'es' ? 'Cargando reportes...' : 'Loading reports...'}</p>
+          <p className="text-slate-300">{language === 'es' ? 'Cargando reportes...' : 'Loading reports...'}</p>
         </div>
       </div>
     )
@@ -132,7 +219,7 @@ export default function Reports() {
         )}
 
         {/* Action Buttons */}
-        <div className="flex gap-4 mb-8">
+        <div className="flex flex-wrap items-center gap-3 mb-8">
           <button
             onClick={generateNewReport}
             disabled={generatingReport}
@@ -141,6 +228,29 @@ export default function Reports() {
             {generatingReport 
               ? (language === 'es' ? 'Generando...' : 'Generating...')
               : (language === 'es' ? '+ Generar Reporte' : '+ Generate Report')}
+          </button>
+          <select value={dlMonth} onChange={(e) => setDlMonth(Number(e.target.value))} disabled={dlWholeYear}
+            className="px-3 py-3 rounded-lg bg-[#0e2140] border border-white/20 text-white disabled:opacity-40">
+            {['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'].map((m, i) => (
+              <option key={m} value={i + 1}>{m}</option>
+            ))}
+          </select>
+          <select value={dlYear} onChange={(e) => setDlYear(Number(e.target.value))}
+            className="px-3 py-3 rounded-lg bg-[#0e2140] border border-white/20 text-white">
+            {[0,1,2,3].map((off) => { const y = new Date().getFullYear() - off; return <option key={y} value={y}>{y}</option> })}
+          </select>
+          <label className="flex items-center gap-2 text-slate-300 text-sm">
+            <input type="checkbox" checked={dlWholeYear} onChange={(e) => setDlWholeYear(e.target.checked)} />
+            {language === 'es' ? 'Año completo' : 'Whole year'}
+          </label>
+          <select value={dlFormat} onChange={(e) => setDlFormat(e.target.value as 'csv' | 'pdf')}
+            className="px-3 py-3 rounded-lg bg-[#0e2140] border border-white/20 text-white">
+            <option value="csv">CSV</option>
+            <option value="pdf">PDF</option>
+          </select>
+          <button onClick={downloadPeriodReport} disabled={downloading}
+            className="px-6 py-3 bg-cyan-300 text-[#081426] font-bold rounded-lg hover:bg-cyan-200 transition-all disabled:opacity-50">
+            {downloading ? 'Descargando...' : (language === 'es' ? 'Descargar reporte' : 'Download report')}
           </button>
         </div>
 
@@ -153,7 +263,7 @@ export default function Reports() {
                 onClick={() => setSelectedReport(report)}
                 className={`px-4 py-2 rounded-lg font-medium transition-all whitespace-nowrap ${
                   selectedReport?.id === report.id
-                    ? 'bg-blue-500 text-white shadow-lg'
+                    ? 'bg-cyan-400 text-white shadow-lg'
                     : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                 }`}
               >
@@ -325,7 +435,7 @@ export default function Reports() {
             {selectedReport.ai_insights && (
               <div className="space-y-4">
                 {/* Summary */}
-                <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-6 backdrop-blur">
+                <div className="bg-cyan-400/10 border border-blue-500/20 rounded-xl p-6 backdrop-blur">
                   <h3 className="text-blue-400 font-bold text-lg mb-3">{language === 'es' ? '🤖 Análisis IA' : '🤖 AI Analysis'}</h3>
                   <p className="text-slate-200 leading-relaxed">{selectedReport.ai_insights.summary}</p>
                 </div>

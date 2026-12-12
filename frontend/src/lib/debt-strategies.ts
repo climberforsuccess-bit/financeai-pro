@@ -153,8 +153,9 @@ export function calculateConsolidationStrategy(
   monthlyPayment: number
 ): PayoffPlan {
   const totalBalance = debts.reduce((sum, d) => sum + d.current_balance, 0)
-  const avgInterestRate =
-    debts.reduce((sum, d) => sum + (d.interest_rate || 0), 0) / debts.length
+  const avgInterestRate = totalBalance > 0
+    ? debts.reduce((sum, d) => sum + (d.interest_rate || 0) * d.current_balance, 0) / totalBalance
+    : 0
 
   const debtsWithPlan: DebtWithPlan[] = debts.map((debt) => ({
     ...debt,

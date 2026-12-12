@@ -24,6 +24,8 @@ interface Subscription {
   cancellation_reason: string | null
   billing_day: number | null
   updated_at: string
+  shared_with: string | null
+  my_share: number | null
 }
 
 interface FormData {
@@ -38,6 +40,8 @@ interface FormData {
   auto_charge: boolean
   payment_method: string
   notes: string
+  shared_with: string
+  my_share: string
 }
 
 const initialForm: FormData = {
@@ -52,6 +56,8 @@ const initialForm: FormData = {
   auto_charge: false,
   payment_method: 'credit_card',
   notes: '',
+  shared_with: '',
+  my_share: '',
 }
 
 export default function Subscriptions() {
@@ -102,6 +108,8 @@ export default function Subscriptions() {
       auto_charge: formData.auto_charge,
       payment_method: formData.payment_method,
       notes: formData.notes || null,
+      shared_with: formData.shared_with || null,
+      my_share: formData.my_share ? parseFloat(formData.my_share) : null,
     }
 
     if (editingId) {
@@ -141,6 +149,8 @@ export default function Subscriptions() {
       auto_charge: subscription.auto_charge,
       payment_method: subscription.payment_method || 'credit_card',
       notes: subscription.notes || '',
+      shared_with: subscription.shared_with || '',
+      my_share: subscription.my_share != null ? subscription.my_share.toString() : '',
     })
     setEditingId(subscription.id)
     setShowForm(true)
@@ -184,7 +194,7 @@ export default function Subscriptions() {
     return subscriptions
       .filter(s => s.status === 'active')
       .reduce((sum, s) => {
-        let monthlyAmount = s.amount
+        let monthlyAmount = s.my_share != null ? Number(s.my_share) : s.amount
         if (s.billing_cycle === 'weekly') monthlyAmount = s.amount * 4.33
         if (s.billing_cycle === 'quarterly') monthlyAmount = s.amount / 3
         if (s.billing_cycle === 'yearly') monthlyAmount = s.amount / 12
@@ -200,12 +210,12 @@ export default function Subscriptions() {
     <div className="p-8 max-w-6xl mx-auto">
       <div className="flex justify-between items-center mb-8">
         <div>
-          <h1 className="text-4xl font-bold text-gray-900">
+          <h1 className="text-4xl font-bold text-white">
             {language === 'es' ? '📅 Suscripciones' : '📅 Subscriptions'}
           </h1>
-          <p className="text-gray-600 mt-2">
+          <p className="text-slate-300 mt-2">
             {language === 'es' ? 'Costo mensual promedio: ' : 'Average monthly cost: '}
-            <span className="font-bold text-blue-600">${getTotalMonthlyCost().toFixed(2)}</span>
+            <span className="font-bold text-cyan-300">${getTotalMonthlyCost().toFixed(2)}</span>
           </p>
         </div>
         <button
@@ -214,14 +224,30 @@ export default function Subscriptions() {
             setEditingId(null)
             setFormData(initialForm)
           }}
-          className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+          className="bg-cyan-300 text-[#081426] font-bold px-4 py-2 rounded-lg hover:bg-cyan-200"
         >
           {language === 'es' ? '+ Nueva Suscripción' : '+ New Subscription'}
         </button>
       </div>
 
+      {/* KPI como la antigua: gasto mensual / activas / costo anual */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
+          <p className="text-xs uppercase tracking-widest text-slate-400">{language === 'es' ? 'Gasto mensual (tu parte)' : 'Monthly spend'}</p>
+          <p className="mt-2 text-3xl font-extrabold text-red-400">${getTotalMonthlyCost().toFixed(2)}</p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
+          <p className="text-xs uppercase tracking-widest text-slate-400">{language === 'es' ? 'Activas' : 'Active'}</p>
+          <p className="mt-2 text-3xl font-extrabold text-cyan-300">{subscriptions.filter(s => s.status === 'active').length}</p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
+          <p className="text-xs uppercase tracking-widest text-slate-400">{language === 'es' ? 'Costo anual' : 'Yearly cost'}</p>
+          <p className="mt-2 text-3xl font-extrabold text-green-300">${(getTotalMonthlyCost() * 12).toFixed(2)}</p>
+        </div>
+      </div>
+
       {showForm && (
-        <div className="bg-white rounded-lg shadow p-6 mb-8">
+        <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
           <h2 className="text-2xl font-bold mb-4">
             {editingId
               ? language === 'es' ? 'Editar Suscripción' : 'Edit Subscription'
@@ -289,6 +315,21 @@ export default function Subscriptions() {
               onChange={(e) => setFormData({ ...formData, notify_days_before: e.target.value })}
               className="border rounded px-3 py-2"
             />
+            <input
+              type="text"
+              placeholder={language === 'es' ? 'Compartida con (opcional)' : 'Shared with (optional)'}
+              value={formData.shared_with}
+              onChange={(e) => setFormData({ ...formData, shared_with: e.target.value })}
+              className="border rounded px-3 py-2"
+            />
+            <input
+              type="number"
+              step="0.01"
+              placeholder={language === 'es' ? 'Tu parte del pago (opcional)' : 'Your share (optional)'}
+              value={formData.my_share}
+              onChange={(e) => setFormData({ ...formData, my_share: e.target.value })}
+              className="border rounded px-3 py-2"
+            />
             <textarea
               placeholder={language === 'es' ? 'Notas' : 'Notes'}
               value={formData.notes}
@@ -315,7 +356,7 @@ export default function Subscriptions() {
                   setEditingId(null)
                   setFormData(initialForm)
                 }}
-                className="bg-gray-400 text-white px-4 py-2 rounded-lg hover:bg-gray-500"
+                className="bg-gray-400 text-white px-4 py-2 rounded-lg hover:bg-[#0a1a33]0"
               >
                 {language === 'es' ? 'Cancelar' : 'Cancel'}
               </button>
@@ -325,37 +366,47 @@ export default function Subscriptions() {
       )}
 
       {subscriptions.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-6 text-center text-gray-500">
+        <div className="bg-[#0e2140] rounded-lg shadow p-6 text-center text-slate-400">
           {language === 'es' ? 'Sin suscripciones todavía' : 'No subscriptions yet'}
         </div>
       ) : (
-        <div className="bg-white rounded-lg shadow overflow-hidden">
+        <div className="bg-[#0e2140] rounded-lg shadow overflow-hidden">
           <table className="w-full">
-            <thead className="bg-gray-50 border-b">
+            <thead className="bg-[#0a1a33] border-b">
               <tr>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">{language === 'es' ? 'Nombre' : 'Name'}</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">{language === 'es' ? 'Categoría' : 'Category'}</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">{language === 'es' ? 'Monto' : 'Amount'}</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">{language === 'es' ? 'Ciclo' : 'Cycle'}</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">{language === 'es' ? 'Próxima Fecha' : 'Next Date'}</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">{language === 'es' ? 'Estado' : 'Status'}</th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">{language === 'es' ? 'Acciones' : 'Actions'}</th>
+                <th className="px-6 py-3 text-left text-sm font-semibold text-white">{language === 'es' ? 'Nombre' : 'Name'}</th>
+                <th className="px-6 py-3 text-left text-sm font-semibold text-white">{language === 'es' ? 'Categoría' : 'Category'}</th>
+                <th className="px-6 py-3 text-left text-sm font-semibold text-white">{language === 'es' ? 'Monto' : 'Amount'}</th>
+                <th className="px-6 py-3 text-left text-sm font-semibold text-white">{language === 'es' ? 'Ciclo' : 'Cycle'}</th>
+                <th className="px-6 py-3 text-left text-sm font-semibold text-white">{language === 'es' ? 'Próxima Fecha' : 'Next Date'}</th>
+                <th className="px-6 py-3 text-left text-sm font-semibold text-white">{language === 'es' ? 'Estado' : 'Status'}</th>
+                <th className="px-6 py-3 text-left text-sm font-semibold text-white">{language === 'es' ? 'Acciones' : 'Actions'}</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {subscriptions.map((sub) => {
                 const daysLeft = getDaysUntilBilling(sub.next_billing_date)
                 return (
-                  <tr key={sub.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 text-sm font-medium text-gray-900">{sub.name}</td>
-                    <td className="px-6 py-4 text-sm text-gray-600">{categoryLabels[sub.category] || sub.category}</td>
-                    <td className="px-6 py-4 text-sm font-semibold text-gray-900">
-                      {sub.currency} {sub.amount.toFixed(2)}
+                  <tr key={sub.id} className="hover:bg-[#0a1a33]">
+                    <td className="px-6 py-4 text-sm font-medium text-white">
+                      {sub.name}
+                      {sub.shared_with && (
+                        <span className="ml-2 rounded-full bg-green-400/15 px-2 py-0.5 text-xs font-semibold text-green-300">
+                          Compartida con {sub.shared_with}
+                        </span>
+                      )}
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-600">{billingCycleLabels[sub.billing_cycle]}</td>
+                    <td className="px-6 py-4 text-sm text-slate-300">{categoryLabels[sub.category] || sub.category}</td>
+                    <td className="px-6 py-4 text-sm font-semibold text-white">
+                      {sub.currency} {sub.amount.toFixed(2)}
+                      {sub.my_share != null && (
+                        <span className="block text-xs font-normal text-cyan-300">tu parte: ${Number(sub.my_share).toFixed(2)}</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 text-sm text-slate-300">{billingCycleLabels[sub.billing_cycle]}</td>
                     <td className="px-6 py-4 text-sm">
                       <div className="flex flex-col">
-                        <span className="text-gray-900">{new Date(sub.next_billing_date).toLocaleDateString()}</span>
+                        <span className="text-white">{new Date(sub.next_billing_date).toLocaleDateString()}</span>
                         <span className={`text-xs ${daysLeft <= 0 ? 'text-red-600' : daysLeft <= 3 ? 'text-yellow-600' : 'text-green-600'}`}>
                           {daysLeft <= 0
                             ? language === 'es' ? 'Vencido' : 'Overdue'
@@ -369,7 +420,7 @@ export default function Subscriptions() {
                           ? 'bg-green-100 text-green-800'
                           : sub.status === 'paused'
                           ? 'bg-yellow-100 text-yellow-800'
-                          : 'bg-gray-100 text-gray-800'
+                          : 'bg-[#12294d] text-slate-100'
                       }`}>
                         {sub.status}
                       </span>
@@ -377,7 +428,7 @@ export default function Subscriptions() {
                     <td className="px-6 py-4 text-sm flex gap-3">
                       <button
                         onClick={() => handleEdit(sub)}
-                        className="text-blue-600 hover:text-blue-700 font-semibold"
+                        className="text-cyan-300 hover:text-blue-700 font-semibold"
                       >
                         ✏️
                       </button>

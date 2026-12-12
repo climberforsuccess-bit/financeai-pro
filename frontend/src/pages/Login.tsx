@@ -92,12 +92,12 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="bg-white rounded-lg shadow-lg p-8 w-full max-w-md">
-        <h1 className="text-3xl font-bold text-center text-gray-900 mb-8">FinanceAI Pro</h1>
+    <div className="min-h-screen bg-[#081426] flex items-center justify-center p-4">
+      <div className="bg-[#0e2140] border border-white/10 rounded-2xl shadow-2xl p-8 w-full max-w-md">
+        <h1 className="text-3xl font-bold text-center text-white mb-8">FinanceAI Pro</h1>
 
         {/* Tabs */}
-        <div className="flex gap-2 mb-6 border-b border-gray-200">
+        <div className="flex gap-2 mb-6 border-b border-white/10">
           <button
             onClick={() => {
               setTab('login')
@@ -105,8 +105,8 @@ export default function Login() {
             }}
             className={`pb-3 px-4 font-semibold transition ${
               tab === 'login'
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-gray-500 hover:text-gray-700'
+                ? 'text-cyan-300 border-b-2 border-cyan-300'
+                : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             Iniciar Sesión
@@ -118,8 +118,8 @@ export default function Login() {
             }}
             className={`pb-3 px-4 font-semibold transition ${
               tab === 'signup'
-                ? 'text-blue-600 border-b-2 border-blue-600'
-                : 'text-gray-500 hover:text-gray-700'
+                ? 'text-cyan-300 border-b-2 border-cyan-300'
+                : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             Registrarse
@@ -142,23 +142,23 @@ export default function Login() {
         {tab === 'login' && (
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+              <label className="block text-sm font-medium text-slate-200 mb-2">Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                className="w-full px-4 py-2 border border-white/20 bg-[#081426] text-white rounded-lg focus:ring-2 focus:ring-cyan-300 focus:border-transparent outline-none"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Contraseña</label>
+              <label className="block text-sm font-medium text-slate-200 mb-2">Contraseña</label>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                className="w-full px-4 py-2 border border-white/20 bg-[#081426] text-white rounded-lg focus:ring-2 focus:ring-cyan-300 focus:border-transparent outline-none"
                 required
               />
             </div>
@@ -166,7 +166,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition"
+              className="w-full bg-cyan-300 hover:bg-cyan-200 disabled:bg-gray-400 text-[#081426] font-bold py-2 rounded-lg transition"
             >
               {loading ? 'Ingresando...' : 'Ingresar'}
             </button>
@@ -175,7 +175,7 @@ export default function Login() {
               type="button"
               onClick={handleForgotPassword}
               disabled={loading}
-              className="w-full text-sm text-blue-600 hover:underline"
+              className="w-full text-sm text-cyan-300 hover:underline"
             >
               ¿Olvidaste tu contraseña?
             </button>
@@ -186,34 +186,34 @@ export default function Login() {
         {tab === 'signup' && (
           <form onSubmit={handleSignup} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Nombre Completo</label>
+              <label className="block text-sm font-medium text-slate-200 mb-2">Nombre Completo</label>
               <input
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                className="w-full px-4 py-2 border border-white/20 bg-[#081426] text-white rounded-lg focus:ring-2 focus:ring-cyan-300 focus:border-transparent outline-none"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
+              <label className="block text-sm font-medium text-slate-200 mb-2">Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                className="w-full px-4 py-2 border border-white/20 bg-[#081426] text-white rounded-lg focus:ring-2 focus:ring-cyan-300 focus:border-transparent outline-none"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Contraseña</label>
+              <label className="block text-sm font-medium text-slate-200 mb-2">Contraseña</label>
               <input
                 type="password" minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                className="w-full px-4 py-2 border border-white/20 bg-[#081426] text-white rounded-lg focus:ring-2 focus:ring-cyan-300 focus:border-transparent outline-none"
                 required
               />
             </div>
@@ -221,7 +221,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition"
+              className="w-full bg-cyan-300 hover:bg-cyan-200 disabled:bg-gray-400 text-[#081426] font-bold py-2 rounded-lg transition"
             >
               {loading ? 'Registrando...' : 'Registrarse'}
             </button>

@@ -98,7 +98,9 @@ const translations = {
     'debtNames.otro': 'Otro',
     
     'debts.title': 'Deudas',
-    'debts.addDebt': 'Agregar Deuda',
+    'debts.add': 'Agregar deuda',
+    'debts.adding': 'Agregando...',
+    'debts.cancel': 'Cancelar',    'debts.addDebt': 'Agregar Deuda',
     'debts.name': 'Nombre',
     'debts.type': 'Tipo',
     'debts.balance': 'Saldo',
@@ -274,7 +276,9 @@ const translations = {
     'debtNames.otro': 'Other',
     
     'debts.title': 'Debts',
-    'debts.addDebt': 'Add Debt',
+    'debts.add': 'Add debt',
+    'debts.adding': 'Adding...',
+    'debts.cancel': 'Cancel',    'debts.addDebt': 'Add Debt',
     'debts.name': 'Name',
     'debts.type': 'Type',
     'debts.balance': 'Balance',

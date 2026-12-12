@@ -119,7 +119,7 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
   
 
   const progress = total > 0 ? (paid / total) * 100 : 0
-  const progressColor = progress < 25 ? 'bg-red-500' : progress < 50 ? 'bg-yellow-500' : progress < 75 ? 'bg-blue-500' : 'bg-green-500'
+  const progressColor = progress < 25 ? 'bg-red-500' : progress < 50 ? 'bg-yellow-500' : progress < 75 ? 'bg-cyan-400' : 'bg-green-500'
 
   console.log('✅ Modal opened:', { id: debt.id, name: debt.name, total, paid, balance, progress })
 
@@ -202,7 +202,7 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 pointer-events-auto">
       <div 
         ref={modalRef}
-        className="bg-white rounded-lg p-8 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto shadow-xl"
+        className="bg-[#0e2140] rounded-lg p-8 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto shadow-xl"
         style={{
           transform: position.x !== 0 || position.y !== 0 ? `translate(${position.x}px, ${position.y}px)` : 'none',
           cursor: isDragging ? 'grabbing' : 'auto',
@@ -214,10 +214,10 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
           onMouseDown={handleMouseDown}
           className="flex justify-between items-center mb-6 cursor-grab active:cursor-grabbing select-none"
         >
-          <h2 className="text-3xl font-bold text-gray-900">{debt.name}</h2>
+          <h2 className="text-3xl font-bold text-white">{debt.name}</h2>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 text-2xl"
+            className="text-slate-500 hover:text-slate-300 text-2xl"
           >
             ✕
           </button>
@@ -236,18 +236,18 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
 
         {/* Tipo y Estado */}
         <div className="grid grid-cols-2 gap-4 mb-6">
-          <div className="bg-gray-50 rounded-lg p-4">
-            <p className="text-sm text-gray-600 mb-1">{t('debts.type')}</p>
-            <p className="text-lg font-semibold text-gray-900">{getDebtTypeLabel(debt.debt_type)}</p>
+          <div className="bg-[#0a1a33] rounded-lg p-4">
+            <p className="text-sm text-slate-300 mb-1">{t('debts.type')}</p>
+            <p className="text-lg font-semibold text-white">{getDebtTypeLabel(debt.debt_type)}</p>
           </div>
-          <div className="bg-gray-50 rounded-lg p-4">
-            <p className="text-sm text-gray-600 mb-1">{t('debts.status')}</p>
+          <div className="bg-[#0a1a33] rounded-lg p-4">
+            <p className="text-sm text-slate-300 mb-1">{t('debts.status')}</p>
             <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
               debt.status === 'active' 
                 ? 'bg-green-100 text-green-800' 
                 : debt.status === 'paid'
-                ? 'bg-blue-100 text-blue-800'
-                : 'bg-gray-100 text-gray-800'
+                ? 'bg-cyan-300/15 text-blue-800'
+                : 'bg-[#12294d] text-slate-100'
             }`}>
               {debt.status || 'active'}
             </span>
@@ -257,10 +257,10 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
         {/* Barra de Progreso */}
         <div className="mb-8">
           <div className="flex justify-between items-center mb-2">
-            <h3 className="text-lg font-semibold text-gray-900">Progreso de Pago</h3>
-            <span className="text-2xl font-bold text-gray-900">{progress.toFixed(1)}%</span>
+            <h3 className="text-lg font-semibold text-white">Progreso de Pago</h3>
+            <span className="text-2xl font-bold text-white">{progress.toFixed(1)}%</span>
           </div>
-          <div className="w-full bg-gray-200 rounded-full h-6 overflow-hidden">
+          <div className="w-full bg-[#1a3560] rounded-full h-6 overflow-hidden">
             <div
               className={`h-full ${progressColor} transition-all duration-500`}
               style={{ width: `${Math.min(progress, 100)}%` }}
@@ -270,8 +270,8 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
 
         {/* Detalles Financieros */}
         <div className="grid grid-cols-2 gap-4 mb-6">
-          <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
-            <p className="text-sm text-blue-600 mb-1">Total Deuda</p>
+          <div className="bg-cyan-300/10 rounded-lg p-4 border border-blue-200">
+            <p className="text-sm text-cyan-300 mb-1">Total Deuda</p>
             <p className="text-2xl font-bold text-blue-900">${total.toFixed(2)}</p>
           </div>
 
@@ -292,25 +292,25 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
         </div>
 
         {/* Historial de Pagos */}
-        <div className="mb-6 bg-gray-50 rounded-lg p-4">
-          <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
+        <div className="mb-6 bg-[#0a1a33] rounded-lg p-4">
+          <h4 className="font-semibold text-white mb-4 flex items-center gap-2">
             📋 Historial de Pagos
-            {loadingPayments && <span className="text-xs text-gray-500">(cargando...)</span>}
+            {loadingPayments && <span className="text-xs text-slate-400">(cargando...)</span>}
           </h4>
           
           {payments.length > 0 ? (
             <div className="space-y-2 max-h-48 overflow-y-auto">
               {payments.map((payment) => (
-                <div key={payment.id} className="bg-white rounded p-3 border-l-4 border-green-500 flex justify-between items-center">
+                <div key={payment.id} className="bg-[#0e2140] rounded p-3 border-l-4 border-green-500 flex justify-between items-center">
                   <div>
                     <p className="font-semibold text-green-700">${payment.amount.toFixed(2)}</p>
-                    <p className="text-xs text-gray-600">{formatDate(payment.created_at)}</p>
+                    <p className="text-xs text-slate-300">{formatDate(payment.created_at)}</p>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-slate-300">
               {loadingPayments ? 'Cargando historial...' : 'No hay pagos registrados aún'}
             </p>
           )}
@@ -321,13 +321,13 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
           <button
             onClick={() => setShowPaymentForm(!showPaymentForm)}
             disabled={submitting}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white px-4 py-2 rounded-lg font-medium transition"
+            className="flex-1 bg-cyan-300 hover:bg-cyan-200 disabled:bg-blue-400 text-white px-4 py-2 rounded-lg font-medium transition"
           >
             + Registrar Pago
           </button>
           <button
             onClick={onClose}
-            className="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-900 px-4 py-2 rounded-lg font-medium transition"
+            className="flex-1 bg-gray-300 hover:bg-gray-400 text-white px-4 py-2 rounded-lg font-medium transition"
           >
             Cerrar
           </button>
@@ -335,11 +335,11 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
 
         {/* Formulario de Pago */}
         {showPaymentForm && (
-          <form onSubmit={handlePayment} className="bg-blue-50 rounded-lg p-4 border border-blue-200">
-            <h4 className="font-semibold text-gray-900 mb-4">Registrar Nuevo Pago</h4>
+          <form onSubmit={handlePayment} className="bg-cyan-300/10 rounded-lg p-4 border border-blue-200">
+            <h4 className="font-semibold text-white mb-4">Registrar Nuevo Pago</h4>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label className="block text-sm font-medium text-slate-200 mb-2">
                   Monto a Pagar *
                 </label>
                 <input
@@ -349,11 +349,11 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
                   placeholder="0.00"
                   step="0.01"
                   max={balance}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
                   required
                   disabled={submitting}
                 />
-                <p className="text-xs text-gray-600 mt-1">
+                <p className="text-xs text-slate-300 mt-1">
                   Máximo disponible: ${balance.toFixed(2)}
                 </p>
               </div>
@@ -369,7 +369,7 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
                   type="button"
                   onClick={() => setShowPaymentForm(false)}
                   disabled={submitting}
-                  className="flex-1 bg-gray-300 hover:bg-gray-400 disabled:bg-gray-200 text-gray-900 px-4 py-2 rounded-lg font-medium transition"
+                  className="flex-1 bg-gray-300 hover:bg-gray-400 disabled:bg-[#1a3560] text-white px-4 py-2 rounded-lg font-medium transition"
                 >
                   Cancelar
                 </button>

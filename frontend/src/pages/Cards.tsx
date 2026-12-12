@@ -138,7 +138,7 @@ export default function Cards() {
 
   if (loading)
     return (
-      <div className="p-8 text-center text-gray-400">
+      <div className="p-8 text-center text-slate-500">
         {t('cards.loading')}
       </div>
     )
@@ -149,7 +149,7 @@ export default function Cards() {
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-bold mb-2">💳 {t('cards.title')}</h1>
-            <p className="text-gray-400 text-sm">
+            <p className="text-slate-500 text-sm">
               {t('cards.subtitle')}
             </p>
           </div>
@@ -157,7 +157,7 @@ export default function Cards() {
             <LanguageToggle />
             <button
               onClick={handleAddCard}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition"
+              className="bg-cyan-300 hover:bg-cyan-200 text-[#081426] px-6 py-2 rounded-lg font-medium transition"
             >
               + {t('cards.addCard')}
             </button>
@@ -188,7 +188,7 @@ export default function Cards() {
               className={`px-4 py-3 font-medium text-sm transition ${
                 activeTab === tab
                   ? 'text-blue-400 border-b-2 border-blue-400'
-                  : 'text-gray-400 hover:text-gray-300'
+                  : 'text-slate-500 hover:text-gray-300'
               }`}
             >
               {tab === 'all' && 'All Cards'}
@@ -302,7 +302,7 @@ export default function Cards() {
                   <div className="flex gap-2 absolute bottom-6 left-6 right-6 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button
                       onClick={() => handleEditCard(card)}
-                      className="flex-1 bg-white/30 hover:bg-white/40 backdrop-blur text-white px-3 py-2 rounded-lg text-sm font-medium transition"
+                      className="flex-1 bg-[#0e2140]/30 hover:bg-[#0e2140]/40 backdrop-blur text-white px-3 py-2 rounded-lg text-sm font-medium transition"
                     >
                       Edit
                     </button>
@@ -318,11 +318,11 @@ export default function Cards() {
             })}
           </div>
         ) : (
-          <div className="text-center py-16 text-gray-400">
+          <div className="text-center py-16 text-slate-500">
             <p className="text-lg">{t('cards.noCards')}</p>
             <button
               onClick={handleAddCard}
-              className="mt-6 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium transition"
+              className="mt-6 bg-cyan-300 hover:bg-cyan-200 text-[#081426] px-6 py-2 rounded-lg font-medium transition"
             >
               + {t('cards.addCard')}
             </button>

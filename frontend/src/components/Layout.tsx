@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import {
@@ -23,6 +23,7 @@ interface LayoutProps {
 export default function Layout({ children }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const navigate = useNavigate()
+  const location = useLocation()
   const { user, logout } = useAuthStore()
   const { language, t } = useLanguage()
 
@@ -44,17 +45,17 @@ export default function Layout({ children }: LayoutProps) {
   }
 
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className="flex h-screen bg-[#081426]">
       {/* Sidebar */}
       <aside className={`${
         sidebarOpen ? 'w-64' : 'w-20'
-      } bg-slate-900 text-white transition-all duration-300 flex flex-col`}>
+      } bg-[#081426] text-white transition-all duration-300 flex flex-col`}>
         {/* Logo */}
-        <div className="p-6 border-b border-slate-700 flex items-center justify-between">
-          {sidebarOpen && <h1 className="text-2xl font-bold">FAI</h1>}
+        <div className="p-6 border-b border-white/10 flex items-center justify-between">
+          {sidebarOpen && (<div><h1 className="text-xl font-bold leading-none">FinanceAI <span className="text-cyan-300">Pro</span></h1><p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-cyan-300/80">By Climberforsuccess</p></div>)}
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="p-2 hover:bg-slate-800 rounded transition"
+            className="p-2 hover:bg-[#0e2140] rounded transition"
           >
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -66,7 +67,7 @@ export default function Layout({ children }: LayoutProps) {
             <button
               key={item.path}
               onClick={() => navigate(item.path)}
-              className="w-full flex items-center gap-3 px-4 py-3 hover:bg-slate-800 rounded-lg transition text-sm"
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition text-sm ${location.pathname === item.path ? 'bg-cyan-300/15 text-cyan-200' : 'hover:bg-[#0e2140]'}`}
             >
               <item.icon size={20} className="flex-shrink-0" />
               {sidebarOpen && <span>{item.label}</span>}
@@ -75,7 +76,7 @@ export default function Layout({ children }: LayoutProps) {
         </nav>
 
         {/* User & Logout */}
-        <div className="border-t border-slate-700 p-4">
+        <div className="border-t border-white/10 p-4">
           {sidebarOpen ? (
             <div className="mb-4">
               <p className="text-sm text-slate-400">{language === 'es' ? 'Usuario' : 'User'}</p>
@@ -84,7 +85,7 @@ export default function Layout({ children }: LayoutProps) {
           ) : null}
           <button
             onClick={handleLogout}
-            className="w-full flex items-center gap-3 px-4 py-2 bg-red-600 hover:bg-red-700 rounded-lg transition text-sm"
+            className="w-full flex items-center gap-3 px-4 py-2 bg-orange-500 hover:bg-orange-600 rounded-lg transition text-sm"
           >
             <LogOut size={18} />
             {sidebarOpen && <span>{language === 'es' ? 'Salir' : 'Logout'}</span>}
@@ -95,13 +96,13 @@ export default function Layout({ children }: LayoutProps) {
       {/* Main Content */}
       <main className="flex-1 overflow-auto">
         {/* Header */}
-        <header className="bg-white border-b border-gray-200 px-8 py-4 sticky top-0 z-10">
+        <header className="bg-[#081426] border-b border-white/10 px-8 py-4 sticky top-0 z-10">
           <div className="flex justify-between items-center">
-            <h2 className="text-2xl font-bold text-gray-900">
+            <h2 className="text-2xl font-bold text-white">
               {language === 'es' ? 'Hola' : 'Hello'}, {user?.full_name || user?.email}
             </h2>
             <div className="flex items-center gap-4">
-              <div className="w-10 h-10 bg-slate-900 rounded-full flex items-center justify-center text-white font-bold">
+              <div className="w-10 h-10 bg-[#081426] rounded-full flex items-center justify-center text-white font-bold">
                 {(user?.full_name?.charAt(0) || user?.email?.charAt(0) || 'U').toUpperCase()}
               </div>
             </div>

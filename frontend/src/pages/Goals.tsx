@@ -145,7 +145,7 @@ export default function Goals() {
 
   const getProgressColor = (percent: number) => {
     if (percent >= 100) return 'bg-green-500'
-    if (percent >= 75) return 'bg-blue-500'
+    if (percent >= 75) return 'bg-cyan-400'
     if (percent >= 50) return 'bg-yellow-500'
     return 'bg-red-500'
   }
@@ -167,7 +167,7 @@ export default function Goals() {
   return (
     <div className="p-8 max-w-6xl mx-auto">
       <div className="flex justify-between items-center mb-8">
-        <h1 className="text-4xl font-bold text-gray-900">
+        <h1 className="text-4xl font-bold text-white">
           {language === 'es' ? '🎯 Metas' : '🎯 Goals'}
         </h1>
         <button
@@ -183,7 +183,7 @@ export default function Goals() {
       </div>
 
       {showForm && (
-        <div className="bg-white rounded-lg shadow p-6 mb-8">
+        <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
           <h2 className="text-2xl font-bold mb-4">
             {editingId ? (language === 'es' ? 'Editar Meta' : 'Edit Goal') : (language === 'es' ? 'Nueva Meta' : 'New Goal')}
           </h2>
@@ -274,7 +274,7 @@ export default function Goals() {
                   setEditingId(null)
                   setFormData(initialForm)
                 }}
-                className="bg-gray-400 text-white px-4 py-2 rounded-lg hover:bg-gray-500"
+                className="bg-gray-400 text-white px-4 py-2 rounded-lg hover:bg-[#0a1a33]0"
               >
                 {language === 'es' ? 'Cancelar' : 'Cancel'}
               </button>
@@ -284,7 +284,7 @@ export default function Goals() {
       )}
 
       {goals.length === 0 ? (
-        <div className="bg-white rounded-lg shadow p-6 text-center text-gray-500">
+        <div className="bg-[#0e2140] rounded-lg shadow p-6 text-center text-slate-400">
           {language === 'es' ? 'Sin metas todavía' : 'No goals yet'}
         </div>
       ) : (
@@ -297,16 +297,16 @@ export default function Goals() {
             )
 
             return (
-              <div key={goal.id} className="bg-white rounded-lg shadow p-6 hover:shadow-lg transition">
+              <div key={goal.id} className="bg-[#0e2140] rounded-lg shadow p-6 hover:shadow-lg transition">
                 <div className="flex justify-between items-start mb-4">
                   <div>
-                    <h3 className="text-lg font-bold text-gray-900">{goal.name}</h3>
-                    <p className="text-sm text-gray-500">{categoryLabels[goal.category] || goal.category}</p>
+                    <h3 className="text-lg font-bold text-white">{goal.name}</h3>
+                    <p className="text-sm text-slate-400">{categoryLabels[goal.category] || goal.category}</p>
                   </div>
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleEdit(goal)}
-                      className="text-blue-600 hover:text-blue-700"
+                      className="text-cyan-300 hover:text-blue-700"
                     >
                       ✏️
                     </button>
@@ -321,12 +321,12 @@ export default function Goals() {
 
                 <div className="mb-4">
                   <div className="flex justify-between text-sm mb-2">
-                    <span className="text-gray-600">
+                    <span className="text-slate-300">
                       {goal.currency} {goal.current_amount.toFixed(2)} / {goal.target_amount.toFixed(2)}
                     </span>
-                    <span className="font-bold text-gray-900">{progressPercent.toFixed(0)}%</span>
+                    <span className="font-bold text-white">{progressPercent.toFixed(0)}%</span>
                   </div>
-                  <div className="w-full bg-gray-200 rounded-full h-3">
+                  <div className="w-full bg-[#1a3560] rounded-full h-3">
                     <div
                       className={`${progressColor} h-3 rounded-full transition-all`}
                       style={{ width: `${progressPercent}%` }}
@@ -334,18 +334,18 @@ export default function Goals() {
                   </div>
                 </div>
 
-                <div className="text-sm text-gray-500 mb-4">
+                <div className="text-sm text-slate-400 mb-4">
                   {daysLeft > 0
                     ? `${daysLeft} ${language === 'es' ? 'días restantes' : 'days left'}`
                     : language === 'es' ? 'Plazo vencido' : 'Deadline passed'}
                 </div>
 
                 <div className="flex gap-2 text-xs">
-                  <span className={`px-2 py-1 rounded-full ${goal.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>
+                  <span className={`px-2 py-1 rounded-full ${goal.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-[#12294d] text-slate-100'}`}>
                     {goal.status}
                   </span>
                   {goal.is_recurring && (
-                    <span className="px-2 py-1 rounded-full bg-blue-100 text-blue-800">
+                    <span className="px-2 py-1 rounded-full bg-cyan-300/15 text-blue-800">
                       {goal.recurrence_frequency}
                     </span>
                   )}
