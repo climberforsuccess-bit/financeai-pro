@@ -65,7 +65,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
   try {
     const supabase = getSupabase()
     const profileId = req.user?.profile_id
-    const { name, current_balance, interest_rate, debt_type, status } = req.body
+    const { name, current_balance, interest_rate, debt_type, status, total_amount, amount, amount_paid } = req.body
 
     if (!profileId) {
       return res.status(401).json({ error: 'Profile ID not found' })
@@ -80,10 +80,13 @@ router.post('/', async (req: AuthRequest, res: Response) => {
       .insert([{
         profile_id: profileId,
         name,
+        // Columnas reales verificadas en vivo 12-dic-2026: total_amount sí,
+        // amount y status NO existen en debts (insertarlos rompe el alta)
+        total_amount: total_amount ?? amount ?? current_balance,
         current_balance,
+        amount_paid: amount_paid || 0,
         interest_rate: interest_rate || 0,
         debt_type: debt_type || 'other',
-        status: status || 'active',
       }])
       .select()
       .single()
@@ -103,7 +106,7 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
     const supabase = getSupabase()
     const profileId = req.user?.profile_id
     const debtId = req.params.id
-    const { name, current_balance, interest_rate, debt_type, status } = req.body
+    const { name, current_balance, interest_rate, debt_type, status, total_amount, amount, amount_paid } = req.body
 
     if (!profileId) {
       return res.status(401).json({ error: 'Profile ID not found' })
@@ -155,10 +158,12 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
       .from('debts')
       .update({
         ...(name && { name }),
+        ...((total_amount ?? amount) !== undefined && { total_amount: total_amount ?? amount }),
         ...(current_balance !== undefined && { current_balance }),
+        ...(amount_paid !== undefined && { amount_paid }),
         ...(interest_rate !== undefined && { interest_rate }),
         ...(debt_type && { debt_type }),
-        ...(status && { status }),
+        // status no es columna de debts; se acepta en el body y se ignora
       })
       .eq('id', debtId)
       .select()

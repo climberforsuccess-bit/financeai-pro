@@ -118,15 +118,17 @@ export const useAuthStore = create<AuthState>()(
           if (error) throw error
           if (!user?.id) throw new Error('No user created')
 
+          // El trigger on_auth_user_created ya crea el perfil al registrarse;
+          // upsert evita el choque por duplicado y completa nombre/correo
           const { data: newProfile, error: profileError } = await supabase
             .from('profiles')
-            .insert([{
+            .upsert([{
               id: user.id,
               email: email || '',
               full_name: fullName,
               currency: 'USD',
               country: 'US',
-            }])
+            }], { onConflict: 'id' })
             .select()
             .single()
 
