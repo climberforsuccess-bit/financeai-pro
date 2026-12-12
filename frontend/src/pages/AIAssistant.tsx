@@ -8,6 +8,14 @@ interface AIInsight {
   priority: 'high' | 'medium' | 'low'
 }
 
+interface FinancialAction {
+  id: string
+  title: string
+  detail: string
+  impactMonthly: number
+  priority: 'high' | 'medium' | 'low'
+}
+
 const priorityStyles: Record<AIInsight['priority'], string> = {
   high: 'bg-red-100 text-red-800',
   medium: 'bg-yellow-100 text-yellow-800',
@@ -17,61 +25,24 @@ const priorityStyles: Record<AIInsight['priority'], string> = {
 export default function AIAssistant() {
   const { language, t } = useLanguage()
   const [insights, setInsights] = useState<AIInsight[] | null>(null)
+  const [actions, setActions] = useState<FinancialAction[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   // La IA es pago por uso: se llama SOLO cuando el usuario pulsa el botón.
-  // Nada de auto-refresh ni llamadas al cargar la página.
+  // El servidor construye el contexto desde Supabase con el usuario autenticado;
+  // el cliente ya no envía datos financieros.
   const handleGenerate = async () => {
     setLoading(true)
     setError(null)
     setInsights(null)
+    setActions([])
     try {
-      const [dashboardRes, debtsRes, transactionsRes] = await Promise.all([
-        apiClient.get('/api/dashboard'),
-        apiClient.get('/api/debts'),
-        apiClient.get('/api/transactions'),
-      ])
-
-      const dashboard = dashboardRes.data.data || {}
-      const summary = dashboard.summary || {}
-      const transactions = transactionsRes.data.data || []
-
-      const totalIncome = transactions
-        .filter((tx: any) => tx.type === 'income')
-        .reduce((sum: number, tx: any) => sum + Number(tx.amount || 0), 0)
-      const totalExpenses = transactions
-        .filter((tx: any) => tx.type === 'expense')
-        .reduce((sum: number, tx: any) => sum + Number(tx.amount || 0), 0)
-
-      const payload = {
-        summary: {
-          totalDebt: summary.totalDebt || 0,
-          totalIncome,
-          totalExpenses,
-          totalSaved: summary.totalSaved || 0,
-          lastTransactions: (dashboard.lastTransactions || []).map((tx: any) => ({
-            description: tx.description,
-            type: tx.type,
-            amount: tx.amount,
-            date: tx.date,
-          })),
-        },
-        debts: (debtsRes.data.data || []).map((d: any) => ({
-          id: d.id,
-          name: d.name,
-          current_balance: d.current_balance,
-          interest_rate: d.interest_rate || 0,
-          debt_type: d.debt_type,
-        })),
-      }
-
-      const res = await apiClient.post(`/api/ai/dashboard-insights?lang=${language}`, payload)
+      const res = await apiClient.post(`/api/ai/dashboard-insights?lang=${language}`, {})
       setInsights(res.data.insights || [])
+      setActions(res.data.actions || [])
     } catch (err: any) {
       console.error('AI insights error:', err)
-      // 500 sin OPENAI_API_KEY en el entorno, 400, red caída, etc.:
-      // mensaje claro en la UI en vez de romperse.
       setError(t('ai.unavailable'))
     } finally {
       setLoading(false)
@@ -121,6 +92,37 @@ export default function AIAssistant() {
               </li>
             ))}
           </ul>
+        )}
+
+        {actions.length > 0 && (
+          <div className="mt-8">
+            <h2 className="text-xl font-bold text-gray-900 mb-3">
+              {language === 'es' ? 'Centro de acciones' : 'Action Center'}
+            </h2>
+            <ul className="space-y-3">
+              {actions.map((action) => (
+                <li key={action.id} className="border rounded-lg p-4 flex items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-xs font-medium ${priorityStyles[action.priority] || priorityStyles.low}`}
+                      >
+                        {t(`ai.priority.${action.priority}`)}
+                      </span>
+                      <span className="font-semibold">{action.title}</span>
+                    </div>
+                    <p className="text-gray-700">{action.detail}</p>
+                  </div>
+                  {action.impactMonthly > 0 && (
+                    <span className="shrink-0 font-bold text-gray-900">
+                      ${action.impactMonthly}
+                      <span className="text-xs font-normal text-gray-500">/mes</span>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
     </div>
