@@ -61,4 +61,4 @@ app.use(express.json())
 
 export default app
 
-// FinanceAI Pro API en linea
+// FinanceAI Pro API en linea v2
