@@ -65,6 +65,7 @@ export default function Debts() {
     current_balance: '',
     amount_paid: '',
     interest_rate: '',
+    minimum_payment: '',
     debt_type: 'personal_loan',
   })
 
@@ -111,6 +112,7 @@ export default function Debts() {
         current_balance: parseFloat(formData.current_balance),
         amount_paid: parseFloat(formData.amount_paid) || 0,
         interest_rate: parseFloat(formData.interest_rate) || 0,
+        minimum_payment: parseFloat(formData.minimum_payment) || 0,
         debt_type: formData.debt_type,
       })
 
@@ -120,6 +122,7 @@ export default function Debts() {
         current_balance: '', 
         amount_paid: '', 
         interest_rate: '', 
+        minimum_payment: '',
         debt_type: 'personal_loan' 
       })
       setShowForm(false)
@@ -411,6 +414,18 @@ export default function Debts() {
                   type="number"
                   value={formData.interest_rate}
                   onChange={(e) => setFormData({ ...formData, interest_rate: e.target.value })}
+                  className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
+                  placeholder="0.00"
+                  step="0.01"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-200 mb-1">{t('debts.minimumPayment')} ($)</label>
+                <input
+                  type="number"
+                  value={formData.minimum_payment}
+                  onChange={(e) => setFormData({ ...formData, minimum_payment: e.target.value })}
                   className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
                   placeholder="0.00"
                   step="0.01"

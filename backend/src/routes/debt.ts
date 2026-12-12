@@ -65,7 +65,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
   try {
     const supabase = getSupabase()
     const profileId = req.user?.profile_id
-    const { name, current_balance, interest_rate, debt_type, status, total_amount, amount, amount_paid } = req.body
+    const { name, current_balance, interest_rate, debt_type, status, total_amount, amount, amount_paid, minimum_payment } = req.body
 
     if (!profileId) {
       return res.status(401).json({ error: 'Profile ID not found' })
@@ -86,6 +86,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
         current_balance,
         amount_paid: amount_paid || 0,
         interest_rate: interest_rate || 0,
+        minimum_payment: minimum_payment || 0,
         debt_type: debt_type || 'other',
       }])
       .select()
@@ -106,7 +107,7 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
     const supabase = getSupabase()
     const profileId = req.user?.profile_id
     const debtId = req.params.id
-    const { name, current_balance, interest_rate, debt_type, status, total_amount, amount, amount_paid } = req.body
+    const { name, current_balance, interest_rate, debt_type, status, total_amount, amount, amount_paid, minimum_payment } = req.body
 
     if (!profileId) {
       return res.status(401).json({ error: 'Profile ID not found' })
@@ -162,6 +163,7 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
         ...(current_balance !== undefined && { current_balance }),
         ...(amount_paid !== undefined && { amount_paid }),
         ...(interest_rate !== undefined && { interest_rate }),
+        ...(minimum_payment !== undefined && { minimum_payment }),
         ...(debt_type && { debt_type }),
         // status no es columna de debts; se acepta en el body y se ignora
       })
