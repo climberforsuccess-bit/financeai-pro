@@ -121,6 +121,10 @@ export default function Landing() {
 
       <footer className="border-t border-white/10 py-8 text-center text-sm text-slate-400">
         FinanceAI Pro by Climberforsuccess — Hecho para la comunidad latina en EE.UU.
+        <div className="mt-3 flex justify-center gap-6">
+          <Link to="/privacy" className="hover:text-cyan-300">Política de Privacidad</Link>
+          <Link to="/terms" className="hover:text-cyan-300">Términos de Servicio</Link>
+        </div>
       </footer>
     </div>
   )

@@ -5,6 +5,7 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
 import Landing from './pages/Landing'
+import { Privacy, Terms } from './pages/Legal'
 import Dashboard from './pages/Dashboard'
 import Transactions from './pages/Transactions'
 import Debts from './pages/Debts'
@@ -47,6 +48,8 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
           
           <Route
             path="/dashboard"
