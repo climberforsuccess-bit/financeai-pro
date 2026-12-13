@@ -46,7 +46,7 @@ export default function Transactions() {
 
   const categories = [
     'food', 'transport', 'utilities', 'entertainment', 'health',
-    'shopping', 'education', 'subscriptions', 'salary', 'other'
+    'shopping', 'education', 'subscriptions', 'salary', 'debt', 'other'
   ]
 
   const paymentMethods = [
@@ -56,6 +56,7 @@ export default function Transactions() {
     { value: 'transfer', label: t('paymentMethod.transfer') },
     { value: 'check', label: t('paymentMethod.check') },
     { value: 'other', label: t('paymentMethod.other') },
+    { value: 'card_payment', label: language === 'es' ? 'Pago a tarjeta' : 'Card payment' },
   ]
 
   const translatePaymentMethod = (method: string): string => {
@@ -339,10 +340,12 @@ export default function Transactions() {
               </select>
             </div>
 
-            {formData.payment_method === 'credit_card' && formData.type === 'expense' && (
+            {(formData.payment_method === 'credit_card' || formData.payment_method === 'card_payment') && formData.type === 'expense' && (
               <div>
                 <label className="block text-sm font-medium mb-2">
-                  {language === 'es' ? '¿Cuál tarjeta usaste?' : 'Which card did you use?'}
+                  {formData.payment_method === 'card_payment'
+                    ? (language === 'es' ? '¿A cuál tarjeta pagaste?' : 'Which card did you pay?')
+                    : (language === 'es' ? '¿Cuál tarjeta usaste?' : 'Which card did you use?')}
                 </label>
                 {cards.length > 0 ? (
                   <select

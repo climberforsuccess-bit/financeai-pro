@@ -43,10 +43,14 @@ async function adjustCardBalance(profileId: string, cardId: string, delta: numbe
       .eq('id', cardId)
   }
 }
-// Efecto de una transacción sobre el saldo de su tarjeta
-const cardEffect = (tx: any) =>
-  tx?.card_id && tx.type === 'expense' && tx.payment_method === 'credit_card'
-    ? Number(tx.amount) || 0 : 0
+// Efecto de una transacción sobre el saldo de su tarjeta:
+// gasto con tarjeta suma; pago a la tarjeta (categoría deuda) resta.
+const cardEffect = (tx: any) => {
+  if (!tx?.card_id || tx.type !== 'expense') return 0
+  if (tx.payment_method === 'credit_card') return Number(tx.amount) || 0
+  if (tx.payment_method === 'card_payment' && tx.category === 'debt') return -(Number(tx.amount) || 0)
+  return 0
+}
 
 router.post('/', async (req: AuthRequest, res: Response) => {
   try {
@@ -60,6 +64,23 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 
     if (!amount || !category) {
       return res.status(400).json({ error: 'Amount and category required' })
+    }
+
+    // Un pago a tarjeta no puede superar su saldo: si lo hiciera, el saldo
+    // quedaría en cero y borrar la transacción lo inflaría por encima.
+    if (card_id && payment_method === 'card_payment' && category === 'debt') {
+      const { data: card } = await supabase
+        .from('cards')
+        .select('id, balance')
+        .eq('id', card_id)
+        .eq('profile_id', req.user.profile_id)
+        .single()
+      if (!card) {
+        return res.status(404).json({ error: 'Card not found or unauthorized' })
+      }
+      if (Number(amount) > (Number(card.balance) || 0)) {
+        return res.status(400).json({ error: 'Payment exceeds card balance' })
+      }
     }
 
     const { data, error } = await supabase
@@ -82,19 +103,19 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 
     if (error) throw error
 
-    // Tracking de tarjeta: gasto con tarjeta de crédito suma a su saldo
+    // Tracking de tarjeta: gasto con tarjeta suma a su saldo,
+    // pago a la tarjeta lo baja.
     let cardBalance: number | null = null
-    if (card_id && (type || 'expense') === 'expense' && payment_method === 'credit_card') {
+    const effect = cardEffect(data)
+    if (data.card_id && effect) {
+      await adjustCardBalance(req.user.profile_id as string, data.card_id, effect)
       const { data: card } = await supabase
         .from('cards')
-        .select('id, balance')
-        .eq('id', card_id)
+        .select('balance')
+        .eq('id', data.card_id)
         .eq('profile_id', req.user.profile_id)
         .single()
-      if (card) {
-        cardBalance = (Number(card.balance) || 0) + Number(amount)
-        await supabase.from('cards').update({ balance: cardBalance }).eq('id', card_id)
-      }
+      cardBalance = card ? Number(card.balance) : null
     }
 
     res.status(201).json({ success: true, data, card_balance: cardBalance })

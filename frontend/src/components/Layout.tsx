@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore, LAST_ACTIVITY_KEY, markActivity, isIdleExpired } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
+import ReceiptScanner from './ReceiptScanner'
 import {
   LayoutDashboard,
   CreditCard,
@@ -167,6 +168,7 @@ export default function Layout({ children }: LayoutProps) {
           {children}
         </div>
       </main>
+      <ReceiptScanner />
     </div>
   )
 }

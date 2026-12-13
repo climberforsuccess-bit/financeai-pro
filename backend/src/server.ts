@@ -32,7 +32,10 @@ const corsOptions = {
 }
 
 app.use(cors(corsOptions))
-app.use(express.json())
+// El escáner trae su propio límite (8mb) en su ruta; el global lo saltaría con 413.
+app.use((req, res, next) =>
+  req.path === '/api/ai/scan-receipt' ? next() : express.json()(req, res, next)
+)
 
 ;(async () => {
   try {

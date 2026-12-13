@@ -125,6 +125,12 @@ export default function Debts() {
       setError(language === 'es' ? 'Escribe un monto de pago válido.' : 'Enter a valid payment amount.')
       return
     }
+    if (amount > (Number(payDebt.current_balance) || 0)) {
+      setError(language === 'es'
+        ? 'El pago no puede ser mayor que el balance actual.'
+        : 'The payment cannot be greater than the current balance.')
+      return
+    }
     setPaying(true)
     setError(null)
     let txCreated = false
@@ -132,12 +138,23 @@ export default function Debts() {
       await apiClient.post('/api/transactions', {
         amount,
         category: 'debt',
-        description: language === 'es' ? `Pago ${payDebt.name}` : `Payment ${payDebt.name}`,
+        description: language === 'es'
+          ? `Pago ${payDebt.card_name || payDebt.name}`
+          : `Payment ${payDebt.card_name || payDebt.name}`,
         date: payDate,
         type: 'expense',
-        payment_method: 'transfer',
+        // Pago a tarjeta: el servidor baja el saldo de la tarjeta al crear
+        // la transacción (y lo restaura si se edita o se borra).
+        payment_method: payDebt.isCard ? 'card_payment' : 'transfer',
+        ...(payDebt.isCard && { card_id: payDebt.id }),
       })
       txCreated = true
+      if (payDebt.isCard) {
+        setPayDebt(null)
+        setPayAmount('')
+        await loadData()
+        return
+      }
       const newBalance = Math.max(0, (Number(payDebt.current_balance) || 0) - amount)
       const newPaid = (Number(payDebt.amount_paid) || 0) + amount
       await apiClient.put(`/api/debts/${payDebt.id}`, {
@@ -709,22 +726,22 @@ export default function Debts() {
                       </span>
                     </td>
                     <td className="py-3 px-4 text-center">
-                      {!debt.isCard && (
-                        <div className="flex gap-2 justify-center">
+                      <div className="flex gap-2 justify-center">
                         <button
                           onClick={(e) => { e.stopPropagation(); setPayDebt(debt); setPayAmount(''); setPayDate(new Date().toISOString().split('T')[0]) }}
                           className="px-3 py-1 rounded-lg bg-cyan-300/15 text-cyan-200 hover:bg-cyan-300/30 text-xs font-medium transition whitespace-nowrap"
                         >
                           {language === 'es' ? 'Registrar pago' : 'Record payment'}
                         </button>
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleDelete(debt) }}
-                          className="px-3 py-1 rounded-lg bg-red-500/15 text-red-300 hover:bg-red-500/30 text-xs font-medium transition"
-                        >
-                          {language === 'es' ? 'Eliminar' : 'Delete'}
-                        </button>
-                        </div>
-                      )}
+                        {!debt.isCard && (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); handleDelete(debt) }}
+                            className="px-3 py-1 rounded-lg bg-red-500/15 text-red-300 hover:bg-red-500/30 text-xs font-medium transition"
+                          >
+                            {language === 'es' ? 'Eliminar' : 'Delete'}
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )

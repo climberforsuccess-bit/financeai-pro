@@ -1,4 +1,4 @@
-import { Router, Response } from 'express'
+import express, { Router, Response } from 'express'
 import { AuthRequest } from '../middleware/auth.js'
 import {
   buildActionCenter,
@@ -6,7 +6,7 @@ import {
   deterministicInsights,
   validateInsights,
 } from '../services/financialContext.js'
-import { aiConfigured, generateInsightsFromFacts } from '../services/openaiService.js'
+import { aiConfigured, generateInsightsFromFacts, scanReceiptImage } from '../services/openaiService.js'
 
 const router = Router()
 
@@ -75,6 +75,54 @@ router.post('/dashboard-insights', async (req: AuthRequest, res: Response) => {
   } catch (error) {
     console.error('AI Insights Error:', error)
     res.status(500).json({ error: 'Failed to generate insights' })
+  }
+})
+
+// Engine 5: escáner de recibos. La imagen no se guarda en ningún lado;
+// solo se extraen los datos y el usuario confirma antes de guardar.
+const SCAN_LIMIT = Number(process.env.SCAN_DAILY_LIMIT_PER_USER || 10)
+const scanUsage = new Map<string, { day: string; count: number }>()
+function consumeScanQuota(profileId: string): boolean {
+  const day = new Date().toISOString().slice(0, 10)
+  const entry = scanUsage.get(profileId)
+  if (!entry || entry.day !== day) {
+    scanUsage.set(profileId, { day, count: 1 })
+    return true
+  }
+  if (entry.count >= SCAN_LIMIT) return false
+  entry.count += 1
+  return true
+}
+
+router.post('/scan-receipt', express.json({ limit: '8mb' }), async (req: AuthRequest, res: Response) => {
+  const language = (req.query.lang as 'en' | 'es') || 'es'
+  const err = (es: string, en: string) => (language === 'es' ? es : en)
+  try {
+    const profileId = req.user?.profile_id
+    if (!profileId) return res.status(401).json({ error: 'Unauthorized' })
+    const { image_base64, mime_type } = req.body || {}
+    const allowed = ['image/jpeg', 'image/png', 'image/webp']
+    if (!image_base64 || typeof image_base64 !== 'string' || !allowed.includes(mime_type)) {
+      return res.status(400).json({ error: err('Envía una imagen JPEG, PNG o WebP.', 'Send a JPEG, PNG or WebP image.') })
+    }
+    if (image_base64.length > 6 * 1024 * 1024) {
+      return res.status(413).json({ error: err('La imagen es demasiado grande (máx. ~6 MB).', 'Image too large (max ~6 MB).') })
+    }
+    if (!aiConfigured()) {
+      return res.status(503).json({ error: err('El escáner no está configurado todavía.', 'Scanner is not configured yet.') })
+    }
+    if (!consumeScanQuota(profileId)) {
+      return res.status(429).json({ error: err('Llegaste al tope diario de escaneos. Inténtalo mañana o registra el gasto a mano.', 'Daily scan limit reached. Try tomorrow or enter the expense manually.') })
+    }
+    const data = await scanReceiptImage(image_base64, mime_type)
+    if (!data.is_receipt) {
+      return res.status(422).json({ error: err('Eso no parece un recibo. Prueba con una foto clara del recibo completo.', 'That does not look like a receipt. Try a clear photo of the full receipt.') })
+    }
+    // amount puede venir null: el frontend pide completarlo, nunca se inventa.
+    return res.json({ success: true, data })
+  } catch (error) {
+    console.error('Scan Receipt Error:', error)
+    return res.status(500).json({ error: err('No se pudo analizar el recibo. Inténtalo de nuevo.', 'Could not analyze the receipt. Try again.') })
   }
 })
 
