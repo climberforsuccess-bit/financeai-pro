@@ -305,10 +305,12 @@ export default function Debts() {
 
   if (!session?.access_token) return <div className="p-8">{t('debts.loading')}</div>
   if (loading) return <div className="p-8">{t('debts.loading')}</div>
-  if (error) return <div className="p-8 text-red-600">{t('debts.error')}: {error}</div>
 
   return (
     <div className="p-8 max-w-6xl mx-auto">
+      {error && !showForm && (
+        <div className="mb-6 rounded-lg bg-red-500/15 border border-red-400/40 text-red-200 px-4 py-3 text-sm">{error}</div>
+      )}
       <div className="flex justify-between items-center mb-8">
         <div>
           <h1 className="text-4xl font-bold text-white">{t('debts.title')}</h1>
