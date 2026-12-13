@@ -115,6 +115,13 @@ export default function Debts() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!formData.name.trim() || !formData.total_amount || !formData.current_balance) {
+      setError(language === 'es'
+        ? 'Completa los campos obligatorios: nombre, total de la deuda y balance actual.'
+        : 'Fill the required fields: name, total debt and current balance.')
+      return
+    }
+    setError(null)
     setSubmitting(true)
 
     try {
@@ -365,7 +372,10 @@ export default function Debts() {
       {showForm && (
         <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
           <h2 className="text-xl font-bold mb-4">{t('debts.addDebt')}</h2>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            {error && (
+              <div className="rounded-lg bg-red-500/15 border border-red-400/40 text-red-200 px-4 py-3 text-sm">{error}</div>
+            )}
             <div>
               <label className="block text-sm font-medium text-slate-200 mb-1">{t('debts.name')} *</label>
               <input

@@ -20,6 +20,7 @@ document.addEventListener('invalid', (e) => {
   const el = e.target as HTMLInputElement
   if (el && 'setCustomValidity' in el) el.setCustomValidity(validationMessage(el))
 }, true)
+document.addEventListener('change', (e) => { const el = e.target as HTMLInputElement; if (el && 'setCustomValidity' in el) el.setCustomValidity('') }, true)
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement
   if (el && 'setCustomValidity' in el) el.setCustomValidity('')
