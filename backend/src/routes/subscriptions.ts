@@ -4,14 +4,39 @@ import { AuthRequest } from '../middleware/auth.js'
 
 const router = Router()
 
+// Fechas como YYYY-MM-DD en UTC, sin desplazamiento por zona horaria del servidor
+const parseDate = (s: string) => {
+  const [y, m, d] = s.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d))
+}
+const formatDate = (d: Date) => d.toISOString().split('T')[0]
+
+// Suma meses conservando el día ancla (31-ene -> 28-feb -> 31-mar, no 3-mar)
+function addMonths(date: Date, months: number, anchorDay: number) {
+  const target = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1))
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate()
+  target.setUTCDate(Math.min(anchorDay, lastDay))
+  return target
+}
+
+function advance(date: Date, cycle: string, anchorDay: number) {
+  if (cycle === 'yearly' || cycle === 'annual') return addMonths(date, 12, anchorDay)
+  if (cycle === 'weekly') return new Date(date.getTime() + 7 * 24 * 60 * 60 * 1000)
+  if (cycle === 'quarterly') return addMonths(date, 3, anchorDay)
+  return addMonths(date, 1, anchorDay)
+}
+
 // Procesa suscripciones vencidas con cobro automático:
 // crea la transacción, suma el saldo a la tarjeta y avanza la fecha.
+// Idempotente ante llamadas simultáneas (Dashboard y Suscripciones llaman a
+// la vez, o dos pestañas): la fecha se "reclama" con un update condicional
+// antes de cobrar; solo quien gana el reclamo crea transacciones.
 router.post('/process-due', async (req: AuthRequest, res: Response) => {
   try {
     if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' })
     const profileId = req.user.profile_id
-    const today = new Date()
-    const todayStr = today.toISOString().split('T')[0]
+    const todayStr = new Date().toISOString().split('T')[0]
+    const today = parseDate(todayStr)
 
     const { data: subs, error } = await supabase
       .from('subscriptions')
@@ -25,45 +50,84 @@ router.post('/process-due', async (req: AuthRequest, res: Response) => {
 
     let processed = 0
     for (const sub of subs || []) {
-      let next = new Date(sub.next_billing_date + 'T00:00:00')
-      let guard = 0
-      while (next <= today && guard < 24) {
-        guard++
-        const chargeDate = next.toISOString().split('T')[0]
-        const amount = Number(sub.amount) || 0
-        if (amount > 0) {
-          await supabase.from('transactions').insert([{
-            profile_id: profileId,
-            amount,
-            category: 'subscriptions',
-            description: sub.name,
-            date: chargeDate,
-            type: 'expense',
-            merchant: sub.name,
-            payment_method: 'credit_card',
-            card_id: sub.card_id,
-            notes: 'Cobro automático de suscripción',
-            created_at: new Date().toISOString(),
-          }])
-          const { data: card } = await supabase
-            .from('cards').select('id, balance')
-            .eq('id', sub.card_id).eq('profile_id', profileId).single()
-          if (card) {
-            await supabase.from('cards')
-              .update({ balance: (Number(card.balance) || 0) + amount })
-              .eq('id', sub.card_id)
-          }
-          processed++
-        }
-        // Avanzar según ciclo
-        if (sub.billing_cycle === 'yearly' || sub.billing_cycle === 'annual') next.setFullYear(next.getFullYear() + 1)
-        else if (sub.billing_cycle === 'weekly') next.setDate(next.getDate() + 7)
-        else if (sub.billing_cycle === 'quarterly') next.setMonth(next.getMonth() + 3)
-        else next.setMonth(next.getMonth() + 1)
+      const anchorDay = parseDate(sub.next_billing_date).getUTCDate()
+      const chargeDates: string[] = []
+      let next = parseDate(sub.next_billing_date)
+      while (next <= today && chargeDates.length < 24) {
+        chargeDates.push(formatDate(next))
+        next = advance(next, sub.billing_cycle, anchorDay)
       }
-      await supabase.from('subscriptions')
-        .update({ next_billing_date: next.toISOString().split('T')[0], last_auto_charged: todayStr })
+      if (chargeDates.length === 0) continue
+      const finalNext = formatDate(next)
+      const amount = Number(sub.amount) || 0
+
+      // Reclamo atómico: solo avanza la fecha si sigue siendo la que leímos.
+      // Si otra llamada simultánea ya la avanzó, no devuelve fila y saltamos.
+      const { data: claimed, error: claimError } = await supabase
+        .from('subscriptions')
+        .update({ next_billing_date: finalNext, last_auto_charged: todayStr })
         .eq('id', sub.id)
+        .eq('profile_id', profileId)
+        .eq('next_billing_date', sub.next_billing_date)
+        .select('id')
+      if (claimError) throw claimError
+      if (!claimed || claimed.length === 0) continue
+
+      const rollbackClaim = async () => {
+        await supabase.from('subscriptions')
+          .update({ next_billing_date: sub.next_billing_date })
+          .eq('id', sub.id)
+          .eq('next_billing_date', finalNext)
+      }
+
+      if (amount <= 0) continue
+
+      const { data: inserted, error: txError } = await supabase
+        .from('transactions')
+        .insert(chargeDates.map((chargeDate) => ({
+          profile_id: profileId,
+          amount,
+          category: 'subscriptions',
+          description: sub.name,
+          date: chargeDate,
+          type: 'expense',
+          merchant: sub.name,
+          payment_method: 'credit_card',
+          card_id: sub.card_id,
+          notes: 'Cobro automático de suscripción',
+          created_at: new Date().toISOString(),
+        })))
+        .select('id')
+      if (txError) {
+        await rollbackClaim()
+        throw txError
+      }
+
+      const { data: card, error: cardError } = await supabase
+        .from('cards').select('id, balance')
+        .eq('id', sub.card_id).eq('profile_id', profileId).single()
+      if (cardError || !card) {
+        // Sin tarjeta válida no dejamos transacciones huérfanas ni fecha avanzada
+        if (inserted?.length) {
+          await supabase.from('transactions').delete()
+            .in('id', inserted.map((t: any) => t.id))
+        }
+        await rollbackClaim()
+        continue
+      }
+      const { error: balanceError } = await supabase.from('cards')
+        .update({ balance: (Number(card.balance) || 0) + amount * chargeDates.length })
+        .eq('id', sub.card_id)
+        .eq('profile_id', profileId)
+      if (balanceError) {
+        if (inserted?.length) {
+          await supabase.from('transactions').delete()
+            .in('id', inserted.map((t: any) => t.id))
+        }
+        await rollbackClaim()
+        throw balanceError
+      }
+      processed += chargeDates.length
     }
     res.json({ success: true, processed })
   } catch (error: any) {
