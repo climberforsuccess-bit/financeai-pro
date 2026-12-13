@@ -45,7 +45,7 @@ interface Card {
 
 export default function Debts() {
   const { session } = useAuthStore()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [debts, setDebts] = useState<Debt[]>([])
   const [cards, setCards] = useState<Card[]>([])
   const [loading, setLoading] = useState(true)
@@ -97,6 +97,19 @@ export default function Debts() {
       setError(err.response?.data?.error || err.message || 'Error loading data')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleDelete = async (debt: any) => {
+    const msg = language === 'es'
+      ? `¿Eliminar la deuda "${debt.name}"? Esta acción no se puede deshacer.`
+      : `Delete debt "${debt.name}"? This cannot be undone.`
+    if (!window.confirm(msg)) return
+    try {
+      await apiClient.delete(`/api/debts/${debt.id}`)
+      await loadData()
+    } catch (err: any) {
+      setError(err.response?.data?.error || err.message || 'Error deleting debt')
     }
   }
 
@@ -598,6 +611,7 @@ export default function Debts() {
                 <th className="text-right py-3 px-4 font-medium text-slate-200">Falta / Balance</th>
                 <th className="text-center py-3 px-4 font-medium text-slate-200">Progreso</th>
                 <th className="text-left py-3 px-4 font-medium text-slate-200">{t('debts.status')}</th>
+                <th className="text-center py-3 px-4 font-medium text-slate-200">{language === 'es' ? 'Acciones' : 'Actions'}</th>
               </tr>
             </thead>
             <tbody>
@@ -635,6 +649,16 @@ export default function Debts() {
                       <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
                         {getStatusLabel(debt.status)}
                       </span>
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      {!debt.isCard && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); handleDelete(debt) }}
+                          className="px-3 py-1 rounded-lg bg-red-500/15 text-red-300 hover:bg-red-500/30 text-xs font-medium transition"
+                        >
+                          {language === 'es' ? 'Eliminar' : 'Delete'}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 )
