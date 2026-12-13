@@ -192,6 +192,8 @@ export const useAuthStore = create<AuthState>()(
       logout: async () => {
         try {
           await supabase.auth.signOut()
+          // Drop any API responses cached by older service-worker versions.
+          if ('caches' in window) await caches.delete('api-cache')
           set({ user: null, session: null })
         } catch (error: any) {
           set({ error: error.message })
