@@ -31,6 +31,23 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 })
 
 // POST - Crear transacción
+// Ajusta el saldo de una tarjeta del usuario (delta puede ser negativo)
+async function adjustCardBalance(profileId: string, cardId: string, delta: number) {
+  if (!cardId || !delta) return
+  const { data: card } = await supabase
+    .from('cards').select('id, balance')
+    .eq('id', cardId).eq('profile_id', profileId).single()
+  if (card) {
+    await supabase.from('cards')
+      .update({ balance: Math.max(0, (Number(card.balance) || 0) + delta) })
+      .eq('id', cardId)
+  }
+}
+// Efecto de una transacción sobre el saldo de su tarjeta
+const cardEffect = (tx: any) =>
+  tx?.card_id && tx.type === 'expense' && tx.payment_method === 'credit_card'
+    ? Number(tx.amount) || 0 : 0
+
 router.post('/', async (req: AuthRequest, res: Response) => {
   try {
     console.log('📤 POST /transaction - User:', req.user?.id)
@@ -56,6 +73,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
         type: type || 'expense',
         merchant: merchant || null,
         payment_method: payment_method || null,
+        card_id: card_id || null,
         notes: notes || null,
         created_at: new Date().toISOString(),
       }])
@@ -95,11 +113,11 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ error: 'Unauthorized' })
     }
 
-    const { amount, category, description, date, type, merchant, payment_method, notes } = req.body
+    const { amount, category, description, date, type, merchant, payment_method, notes, card_id } = req.body
 
     const { data: existing } = await supabase
       .from('transactions')
-      .select('id')
+      .select('*')
       .eq('id', req.params.id)
       .eq('profile_id', req.user.profile_id)
       .single()
@@ -119,6 +137,7 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
         ...(merchant !== undefined && { merchant }),
         ...(payment_method !== undefined && { payment_method }),
         ...(notes !== undefined && { notes }),
+        ...(card_id !== undefined && { card_id: card_id || null }),
       })
       .eq('id', req.params.id)
       .eq('profile_id', req.user.profile_id)
@@ -126,6 +145,12 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
       .single()
 
     if (error) throw error
+
+    // Reajuste de saldo: revertir efecto anterior y aplicar el nuevo
+    const oldEffect = cardEffect(existing)
+    const newEffect = cardEffect(data)
+    if (existing.card_id && oldEffect) await adjustCardBalance(req.user.profile_id as string, existing.card_id, -oldEffect)
+    if (data.card_id && newEffect) await adjustCardBalance(req.user.profile_id as string, data.card_id, newEffect)
 
     res.json({ success: true, data })
   } catch (error: any) {
@@ -145,7 +170,7 @@ router.delete('/:id', async (req: AuthRequest, res: Response) => {
 
     const { data: existing } = await supabase
       .from('transactions')
-      .select('id')
+      .select('*')
       .eq('id', req.params.id)
       .eq('profile_id', req.user.profile_id)
       .single()
@@ -161,6 +186,10 @@ router.delete('/:id', async (req: AuthRequest, res: Response) => {
       .eq('profile_id', req.user.profile_id)
 
     if (error) throw error
+
+    // Revertir el efecto sobre el saldo de la tarjeta
+    const effect = cardEffect(existing)
+    if (existing.card_id && effect) await adjustCardBalance(req.user.profile_id as string, existing.card_id, -effect)
 
     res.json({ success: true, message: 'Transaction deleted' })
   } catch (error: any) {

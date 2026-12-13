@@ -13,6 +13,7 @@ interface Transaction {
   date: string
   merchant?: string
   payment_method?: string
+  card_id?: string
   notes?: string
   status?: string
 }
@@ -127,7 +128,7 @@ export default function Transactions() {
       date: transaction.date,
       merchant: transaction.merchant || '',
       payment_method: transaction.payment_method || 'credit_card',
-      card_id: '',
+      card_id: transaction.card_id || '',
       notes: transaction.notes || '',
     })
     setEditingId(transaction.id)
@@ -316,7 +317,7 @@ export default function Transactions() {
               </select>
             </div>
 
-            {formData.payment_method === 'credit_card' && formData.type === 'expense' && !editingId && (
+            {formData.payment_method === 'credit_card' && formData.type === 'expense' && (
               <div>
                 <label className="block text-sm font-medium mb-2">
                   {language === 'es' ? '¿Cuál tarjeta usaste?' : 'Which card did you use?'}
