@@ -37,7 +37,22 @@ export default function Dashboard() {
         setError(null)
         await apiClient.post('/api/subscriptions/process-due', {}).catch(() => {})
         const response = await apiClient.get('/api/dashboard')
-        setData(response.data.data)
+        const dash = response.data.data
+        // Engine 4: mínimos reales + ingresos del mes en curso
+        try {
+          const [debtsRes, txRes] = await Promise.all([
+            apiClient.get('/api/debts'),
+            apiClient.get('/api/transactions'),
+          ])
+          dash.allDebts = debtsRes.data.data || []
+          const now = new Date()
+          dash.monthIncome = (txRes.data.data || [])
+            .filter((tx: any) => tx.type === 'income' && tx.date &&
+              new Date(tx.date).getFullYear() === now.getFullYear() &&
+              new Date(tx.date).getMonth() === now.getMonth())
+            .reduce((sum: number, tx: any) => sum + (Number(tx.amount) || 0), 0)
+        } catch { dash.allDebts = []; dash.monthIncome = 0 }
+        setData(dash)
       } catch (err: any) {
         console.error('Dashboard error:', err)
         setError(err.response?.data?.error || err.message || t('dashboard.error'))
@@ -96,6 +111,57 @@ export default function Dashboard() {
           <p className="text-slate-400 text-xs mt-2">{t('dashboard.totalIncome')}</p>
         </div>
       </div>
+
+      {/* Engine 4: pronóstico determinista próximos 30 días */}
+      {(() => {
+        const now = new Date()
+        const in30 = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
+        const subsDue = (subscriptions || []).filter((sub: any) => {
+          if (!sub.next_billing_date) return false
+          const d = new Date(sub.next_billing_date + 'T00:00:00')
+          return d >= new Date(now.toDateString()) && d <= in30
+        })
+        const subsTotal = subsDue.reduce((sum: number, sub: any) => sum + (Number(sub.my_share ?? sub.amount) || 0), 0)
+        const minimums = (data.allDebts || []).reduce((sum: number, d: any) => sum + (Number(d.minimum_payment) || 0), 0)
+        const committed = subsTotal + minimums
+        const income = Number(data.monthIncome) || 0
+        return (
+          <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
+            <h2 className="text-xl font-bold mb-4 text-white">
+              {language === 'es' ? 'Pronóstico próximos 30 días' : 'Next 30 days forecast'}
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <p className="text-slate-300 text-sm">{language === 'es' ? 'Suscripciones que vencen' : 'Subscriptions due'}</p>
+                <p className="text-2xl font-bold text-orange-400">${subsTotal.toFixed(2)}</p>
+                <p className="text-slate-400 text-xs mt-1">{subsDue.length} {language === 'es' ? 'cobros en 30 días' : 'charges in 30 days'}</p>
+              </div>
+              <div>
+                <p className="text-slate-300 text-sm">{language === 'es' ? 'Pagos mínimos de deudas' : 'Debt minimum payments'}</p>
+                <p className="text-2xl font-bold text-orange-400">${minimums.toFixed(2)}</p>
+              </div>
+              <div>
+                <p className="text-slate-300 text-sm">{language === 'es' ? 'Salidas comprometidas' : 'Committed outflows'}</p>
+                <p className="text-2xl font-bold text-white">${committed.toFixed(2)}</p>
+                {income > 0 ? (
+                  <p className={`text-sm mt-1 ${income - committed >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                    {language === 'es' ? 'Flujo libre estimado' : 'Estimated free flow'}: ${(income - committed).toFixed(2)}
+                  </p>
+                ) : (
+                  <p className="text-slate-400 text-xs mt-1">
+                    {language === 'es' ? 'Registra ingresos este mes para ver tu flujo libre.' : 'Log income this month to see your free flow.'}
+                  </p>
+                )}
+              </div>
+            </div>
+            <p className="text-slate-500 text-xs mt-4">
+              {language === 'es'
+                ? 'Fórmula: salidas = suscripciones con cobro en 30 días (tu parte si es compartida) + pagos mínimos registrados. Flujo libre = ingresos registrados este mes − salidas.'
+                : 'Formula: outflows = subscriptions billing within 30 days (your share if shared) + registered minimum payments. Free flow = income logged this month − outflows.'}
+            </p>
+          </div>
+        )
+      })()}
 
       <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
         <h2 className="text-xl font-bold mb-4">{t('dashboard.debtsSection')}</h2>

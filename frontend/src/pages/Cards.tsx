@@ -51,7 +51,7 @@ const getUtilizationColor = (utilization: number) => {
 
 export default function Cards() {
   const { session } = useAuthStore()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [cards, setCards] = useState<Card[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -178,6 +178,62 @@ export default function Cards() {
           />
         )}
 
+        {/* Engine 2: resumen determinista de crédito */}
+        {(() => {
+          const credit = cards.filter((c) => (c.card_type || 'credit') === 'credit')
+          if (credit.length === 0) return null
+          const totalBalance = credit.reduce((sum, c) => sum + (Number(c.balance) || 0), 0)
+          const totalLimit = credit.reduce((sum, c) => sum + (Number(c.limit_amount) || 0), 0)
+          const totalUtil = totalLimit > 0 ? (totalBalance / totalLimit) * 100 : 0
+          const monthlyInterest = credit.reduce((sum, c) => sum + ((Number(c.balance) || 0) * (Number(c.apr) || 0)) / 1200, 0)
+          const alerts = credit
+            .map((c) => ({ card: c, util: c.limit_amount > 0 ? (c.balance / c.limit_amount) * 100 : 0 }))
+            .filter((a) => a.util > 30)
+            .sort((a, b) => b.util - a.util)
+          return (
+            <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
+              <h2 className="text-xl font-bold mb-4 text-white">
+                {language === 'es' ? 'Resumen de crédito' : 'Credit summary'}
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <div>
+                  <p className="text-slate-300 text-sm">{language === 'es' ? 'Utilización total' : 'Total utilization'}</p>
+                  <p className={`text-3xl font-bold ${totalUtil > 75 ? 'text-red-400' : totalUtil > 30 ? 'text-amber-400' : 'text-cyan-300'}`}>
+                    {totalUtil.toFixed(1)}%
+                  </p>
+                  <p className="text-slate-400 text-xs mt-1">${totalBalance.toFixed(2)} / ${totalLimit.toFixed(2)}</p>
+                </div>
+                <div>
+                  <p className="text-slate-300 text-sm">{language === 'es' ? 'Interés estimado mensual' : 'Estimated monthly interest'}</p>
+                  <p className="text-3xl font-bold text-orange-400">${monthlyInterest.toFixed(2)}</p>
+                  <p className="text-slate-400 text-xs mt-1">
+                    {language === 'es' ? 'Suma de saldo × APR ÷ 1200 por tarjeta' : 'Sum of balance × APR ÷ 1200 per card'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-slate-300 text-sm">{language === 'es' ? 'Tarjetas de crédito' : 'Credit cards'}</p>
+                  <p className="text-3xl font-bold text-white">{credit.length}</p>
+                </div>
+              </div>
+              {alerts.length > 0 && (
+                <div className="space-y-2">
+                  {alerts.map(({ card, util }) => (
+                    <div key={card.id} className={`rounded-lg px-4 py-3 text-sm border ${util > 75 ? 'bg-red-500/15 border-red-400/40 text-red-200' : 'bg-amber-500/15 border-amber-400/40 text-amber-200'}`}>
+                      {util > 75
+                        ? (language === 'es'
+                          ? `⚠️ ${card.name} está al ${util.toFixed(0)}% de su límite. Bajarla del 75% protege tu crédito y tu bolsillo.`
+                          : `⚠️ ${card.name} is at ${util.toFixed(0)}% of its limit. Getting it below 75% protects your credit and your wallet.`)
+                        : (language === 'es'
+                          ? `${card.name} está al ${util.toFixed(0)}% de su límite. Por encima del 30% empieza a pesar en tu crédito.`
+                          : `${card.name} is at ${util.toFixed(0)}% of its limit. Above 30% it starts hurting your credit.`)}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })()}
+
         <div className="flex gap-6 mb-8 border-b border-gray-700">
           {(['all', 'credit', 'debit'] as const).map((tab) => (
             <button
@@ -288,6 +344,10 @@ export default function Cards() {
                             </span>
                           </div>
                         </div>
+                        <p className="text-xs mt-2 opacity-90" style={{ color: textColor }}>
+                          {language === 'es' ? 'Utilización' : 'Utilization'} {utilization.toFixed(1)}% ·{' '}
+                          {language === 'es' ? 'Interés est.' : 'Est. interest'} ${((Number(card.balance) || 0) * (Number(card.apr) || 0) / 1200).toFixed(2)}/{language === 'es' ? 'mes' : 'mo'}
+                        </p>
                       </div>
                     </>
                   ) : (

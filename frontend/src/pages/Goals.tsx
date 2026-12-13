@@ -340,6 +340,41 @@ export default function Goals() {
                     : language === 'es' ? 'Plazo vencido' : 'Deadline passed'}
                 </div>
 
+                {/* Engine 3: ritmo determinista de la meta */}
+                {daysLeft > 0 && goal.target_amount > goal.current_amount && (() => {
+                  const remaining = goal.target_amount - goal.current_amount
+                  const weeksLeft = Math.max(daysLeft / 7, 0.1)
+                  const neededPerWeek = remaining / weeksLeft
+                  const created = goal.created_at ? new Date(goal.created_at) : null
+                  const weeksElapsed = created ? (Date.now() - created.getTime()) / (7 * 24 * 60 * 60 * 1000) : 0
+                  const currentPace = goal.current_amount > 0 && weeksElapsed >= 1 ? goal.current_amount / weeksElapsed : null
+                  const projected = currentPace && currentPace > 0
+                    ? new Date(Date.now() + (remaining / currentPace) * 7 * 24 * 60 * 60 * 1000)
+                    : null
+                  const onTrack = projected ? projected <= new Date(goal.deadline) : null
+                  return (
+                    <div className="bg-[#0a1a33] rounded-lg p-3 mb-4 text-sm space-y-1">
+                      <p className="text-slate-200">
+                        {language === 'es' ? 'Te faltan' : 'Remaining'} <span className="font-bold text-white">{goal.currency} {remaining.toFixed(2)}</span>
+                        {' · '}{weeksLeft.toFixed(1)} {language === 'es' ? 'semanas' : 'weeks'}
+                      </p>
+                      <p className="text-cyan-300 font-semibold">
+                        {language === 'es' ? 'Ritmo necesario' : 'Needed pace'}: {goal.currency} {neededPerWeek.toFixed(2)}/{language === 'es' ? 'semana' : 'week'}
+                      </p>
+                      {currentPace !== null && projected && (
+                        <p className={onTrack ? 'text-green-400' : 'text-amber-400'}>
+                          {language === 'es' ? 'Tu ritmo actual' : 'Your current pace'}: {goal.currency} {currentPace.toFixed(2)}/{language === 'es' ? 'semana' : 'week'}
+                          {' · '}{language === 'es' ? 'llegarías el' : 'you would reach it on'}{' '}
+                          {projected.toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US')}
+                          {onTrack
+                            ? (language === 'es' ? ' — vas en camino ✅' : ' — on track ✅')
+                            : (language === 'es' ? ' — después de tu fecha, sube el ritmo ⚠️' : ' — after your deadline, raise the pace ⚠️')}
+                        </p>
+                      )}
+                    </div>
+                  )
+                })()}
+
                 <div className="flex gap-2 text-xs">
                   <span className={`px-2 py-1 rounded-full ${goal.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-[#12294d] text-slate-100'}`}>
                     {goal.status}
