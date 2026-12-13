@@ -223,6 +223,16 @@ export default function Login() {
               />
             </div>
 
+            <label className="flex items-start gap-2 text-sm text-slate-200">
+              <input type="checkbox" required className="mt-1 shrink-0" />
+              <span>
+                Acepto los{' '}
+                <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline">Términos de uso</a>
+                {' '}y la{' '}
+                <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline">Política de privacidad</a>
+              </span>
+            </label>
+
             <button
               type="submit"
               disabled={loading}

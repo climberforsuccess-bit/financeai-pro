@@ -8,6 +8,7 @@ import { useAuthStore } from './stores/authStore'
 // Avisos de validación en el idioma elegido (el navegador los pone en el suyo)
 const validationMessage = (el: HTMLInputElement) => {
   const es = (localStorage.getItem('language') || 'es') === 'es'
+  if (el.validity.valueMissing && el.type === 'checkbox') return es ? 'Debes aceptar los Términos y la Política de privacidad' : 'You must accept the Terms and Privacy policy'
   if (el.validity.valueMissing) return es ? 'Completa este campo' : 'Please fill out this field'
   if (el.validity.typeMismatch && el.type === 'email') return es ? 'Escribe un correo válido' : 'Enter a valid email'
   if (el.validity.rangeUnderflow) return es ? `El valor mínimo es ${el.min}` : `Minimum value is ${el.min}`

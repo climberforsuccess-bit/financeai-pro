@@ -4,7 +4,7 @@ import LanguageToggle from '../components/LanguageToggle'
 
 export default function Settings() {
   const { user, logout } = useAuthStore()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
 
   return (
     <div className="p-8 max-w-6xl mx-auto">
@@ -41,6 +41,14 @@ export default function Settings() {
       <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-6">
         <h2 className="text-xl font-bold mb-4 text-white">{t('settings.language')}</h2>
         <LanguageToggle />
+      </div>
+
+      <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-6">
+        <h2 className="text-xl font-bold mb-4 text-white">{language === 'es' ? 'Legal' : 'Legal'}</h2>
+        <div className="flex flex-col gap-2">
+          <a href="/terms" className="text-cyan-300 hover:underline">{language === 'es' ? 'Términos de uso' : 'Terms of use'}</a>
+          <a href="/privacy" className="text-cyan-300 hover:underline">{language === 'es' ? 'Política de privacidad' : 'Privacy policy'}</a>
+        </div>
       </div>
 
       <div className="bg-[#0e2140] rounded-lg shadow p-6">
