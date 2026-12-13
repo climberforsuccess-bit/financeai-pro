@@ -13,7 +13,7 @@ export default function Settings() {
       </h1>
 
       <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-6">
-        <h2 className="text-xl font-bold mb-4">{t('settings.profile')}</h2>
+        <h2 className="text-xl font-bold mb-4 text-white">{t('settings.profile')}</h2>
         {!user ? (
           <p className="text-slate-400">{t('settings.noProfile')}</p>
         ) : (
@@ -39,7 +39,7 @@ export default function Settings() {
       </div>
 
       <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-6">
-        <h2 className="text-xl font-bold mb-4">{t('settings.language')}</h2>
+        <h2 className="text-xl font-bold mb-4 text-white">{t('settings.language')}</h2>
         <LanguageToggle />
       </div>
 
