@@ -315,9 +315,9 @@ export default function Reports() {
                   {selectedReport.currency} {selectedReport.total_expenses.toLocaleString('en-US', { maximumFractionDigits: 2 })}
                 </p>
                 <p className="text-orange-400 text-sm">
-                  {selectedReport.previous_total_expenses > 0 
-                    ? ((((selectedReport.total_expenses - selectedReport.previous_total_expenses) / selectedReport.previous_total_expenses) * 100).toFixed(1))
-                    : 0}% vs mes anterior
+                  {selectedReport.previous_total_expenses > 0
+                    ? `${((((selectedReport.total_expenses - selectedReport.previous_total_expenses) / selectedReport.previous_total_expenses) * 100).toFixed(1))}% vs mes anterior`
+                    : (language === 'es' ? 'Sin datos del mes anterior' : 'No data last month')}
                 </p>
               </div>
 
@@ -328,9 +328,11 @@ export default function Reports() {
                   <Target className="text-purple-400" size={20} />
                 </div>
                 <p className="text-2xl font-black text-white mb-1">
-                  {selectedReport.debt_payoff_projection_months
-                    ? `${selectedReport.debt_payoff_projection_months} ${language === 'es' ? 'meses' : 'months'}`
-                    : (language === 'es' ? 'Sin deuda' : 'Debt-free')}
+                  {selectedReport.total_debt <= 0
+                    ? (language === 'es' ? 'Sin deuda' : 'Debt-free')
+                    : selectedReport.debt_payoff_projection_months
+                      ? `${selectedReport.debt_payoff_projection_months} ${language === 'es' ? 'meses' : 'months'}`
+                      : (language === 'es' ? 'Añade pagos mínimos' : 'Add minimum payments')}
                 </p>
                 <p className="text-purple-400 text-sm">
                   {selectedReport.projections?.debt_free_date
@@ -349,10 +351,10 @@ export default function Reports() {
                   <ResponsiveContainer width="100%" height={300}>
                     <PieChart>
                       <Pie
-                        data={Object.entries(selectedReport.expense_by_category).map(([name, value]) => ({
+                        data={Object.entries(selectedReport.expense_by_category).map(([rawName, value]) => { const catEs: Record<string,string> = { food:'Comida', transport:'Transporte', housing:'Vivienda', utilities:'Servicios', entertainment:'Entretenimiento', health:'Salud', shopping:'Compras', other:'Otros', salary:'Salario' }; const name = language === 'es' ? (catEs[rawName.toLowerCase()] || rawName) : rawName; return ({
                           name,
                           value: typeof value === 'number' ? value : 0
-                        }))}
+                        }) })}
                         cx="50%"
                         cy="50%"
                         innerRadius={60}
@@ -394,8 +396,8 @@ export default function Reports() {
                       formatter={(value) => `${selectedReport.currency} ${Number(value ?? 0).toFixed(2)}`}
                     />
                     <Legend />
-                    <Bar dataKey="income" fill="#10B981" radius={[8, 8, 0, 0]} />
-                    <Bar dataKey="expenses" fill="#EF4444" radius={[8, 8, 0, 0]} />
+                    <Bar dataKey="income" name={language === 'es' ? 'Ingresos' : 'Income'} fill="#10B981" radius={[8, 8, 0, 0]} />
+                    <Bar dataKey="expenses" name={language === 'es' ? 'Gastos' : 'Expenses'} fill="#EF4444" radius={[8, 8, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -405,9 +407,6 @@ export default function Reports() {
                 <h3 className="text-white font-bold text-lg mb-6">{language === 'es' ? 'Tendencia del Patrimonio' : 'Net Worth Trend'}</h3>
                 <ResponsiveContainer width="100%" height={300}>
                   <AreaChart data={[
-                    { month: language === 'es' ? 'Hace 3 meses' : '3 months ago', value: selectedReport.net_worth * 0.8 },
-                    { month: language === 'es' ? 'Hace 2 meses' : '2 months ago', value: selectedReport.net_worth * 0.9 },
-                    { month: language === 'es' ? 'Mes pasado' : 'Last month', value: selectedReport.net_worth * 0.95 },
                     { month: language === 'es' ? 'Hoy' : 'Today', value: selectedReport.net_worth }
                   ]}>
                     <defs>

@@ -142,11 +142,57 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
 
     if (saveError) throw saveError
 
+    // Mes anterior real para comparación
+    const prevStart = new Date(today.getFullYear(), today.getMonth() - 1, 1)
+    const prevEnd = new Date(today.getFullYear(), today.getMonth(), 0)
+    const { data: prevTx } = await supabase
+      .from('transactions')
+      .select('*')
+      .eq('profile_id', profileId)
+      .gte('date', prevStart.toISOString().split('T')[0])
+      .lte('date', prevEnd.toISOString().split('T')[0])
+    const previousTotalExpenses = (prevTx || [])
+      .filter((t: any) => t.type === 'expense')
+      .reduce((sum: number, t: any) => sum + (t.amount || 0), 0)
+
+    // Proyección libre de deuda pagando los mínimos registrados (con interés)
+    let payoffMonths: number | null = null
+    let debtFreeDate: string | null = null
+    const balances = (debts || [])
+      .filter((d: any) => (d.current_balance || 0) > 0)
+      .map((d: any) => ({
+        balance: Number(d.current_balance) || 0,
+        apr: Number(d.interest_rate) || 0,
+        minimum: Number(d.minimum_payment) || 0,
+      }))
+    if (balances.length > 0 && balances.every((b: any) => b.minimum > 0)) {
+      let months = 0
+      const sim = balances.map((b: any) => ({ ...b }))
+      while (sim.some((b: any) => b.balance > 0) && months < 600) {
+        months++
+        for (const b of sim) {
+          if (b.balance <= 0) continue
+          b.balance += b.balance * (b.apr / 100 / 12)
+          b.balance = Math.max(0, b.balance - b.minimum)
+        }
+      }
+      if (months < 600) {
+        payoffMonths = months
+        const d = new Date(today.getFullYear(), today.getMonth() + months, 1)
+        debtFreeDate = d.toISOString().split('T')[0]
+      }
+    }
+
     console.log('✅ Report saved:', report.id)
 
     res.json({
       success: true,
-      report: savedReport[0] || report
+      report: {
+        ...(savedReport[0] || report),
+        previous_total_expenses: previousTotalExpenses,
+        debt_payoff_projection_months: payoffMonths,
+        projections: { debt_free_date: debtFreeDate },
+      }
     })
   } catch (error: any) {
     console.error('❌ Generate report error:', error)
