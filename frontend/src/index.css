@@ -14,10 +14,21 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: #f8f9fa;
-  color: #1a1a1a;
+  background: #081426;
+  color: #e2e8f0;
 }
 
 html {
   scroll-behavior: smooth;
 }
+
+/* Tema oscuro: formularios legibles en toda la app */
+label { color: #cbd5e1; }
+input, select, textarea {
+  background-color: #0a1a33;
+  color: #ffffff;
+  border-color: rgba(255,255,255,0.2);
+}
+input::placeholder, textarea::placeholder { color: #94a3b8; }
+select option { background-color: #0e2140; color: #ffffff; }
+input[type="date"] { color-scheme: dark; }
