@@ -2,6 +2,15 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { supabase } from '../lib/supabase'
 
+// Cierre por inactividad: marca compartida entre authStore y Layout.
+export const LAST_ACTIVITY_KEY = 'lastActivityAt'
+export const IDLE_LIMIT_MS = 15 * 60 * 1000
+export const markActivity = () => localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()))
+export const isIdleExpired = () => {
+  const last = Number(localStorage.getItem(LAST_ACTIVITY_KEY) || 0)
+  return last > 0 && Date.now() - last > IDLE_LIMIT_MS
+}
+
 export interface User {
   id: string
   email: string
@@ -60,6 +69,18 @@ export const useAuthStore = create<AuthState>()(
 
           const { data: { session } } = await supabase.auth.getSession()
 
+          // Sesión restaurada tras >15 min sin actividad: cerrar antes de
+          // mostrar cualquier pantalla con datos (sin destello del dashboard).
+          if (session?.user?.id && isIdleExpired()) {
+            localStorage.removeItem(LAST_ACTIVITY_KEY)
+            await supabase.auth.signOut()
+            set({ user: null, session: null, loading: false })
+            return
+          }
+          if (session?.user?.id && !localStorage.getItem(LAST_ACTIVITY_KEY)) {
+            markActivity()
+          }
+
           if (session?.user?.id) {
             let { data: profile } = await supabase
               .from('profiles')
@@ -117,6 +138,9 @@ export const useAuthStore = create<AuthState>()(
               .eq('id', session.user.id)
               .single()
 
+            // Inicio de sesión nuevo = actividad nueva; sin esto, la marca
+            // vieja expulsaría al usuario en su primer intento del día.
+            markActivity()
             set({
               session: {
                 access_token: session.access_token,
@@ -171,6 +195,7 @@ export const useAuthStore = create<AuthState>()(
           const { data: { session } } = await supabase.auth.getSession()
 
           if (session) {
+            markActivity()
             set({
               session: {
                 access_token: session.access_token,
@@ -191,6 +216,7 @@ export const useAuthStore = create<AuthState>()(
 
       logout: async () => {
         try {
+          localStorage.removeItem(LAST_ACTIVITY_KEY)
           await supabase.auth.signOut()
           // Drop any API responses cached by older service-worker versions.
           if ('caches' in window) await caches.delete('api-cache')

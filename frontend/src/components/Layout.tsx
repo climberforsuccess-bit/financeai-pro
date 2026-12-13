@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { useAuthStore } from '../stores/authStore'
+import { useAuthStore, LAST_ACTIVITY_KEY, markActivity, isIdleExpired } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import {
   LayoutDashboard,
@@ -43,27 +43,38 @@ export default function Layout({ children }: LayoutProps) {
   // Cierre automático tras 15 minutos de inactividad (app financiera).
   // Marca de tiempo real: los temporizadores se duermen en segundo plano.
   useEffect(() => {
-    const LIMIT = 15 * 60 * 1000
-    const KEY = 'lastActivityAt'
-    const touch = () => localStorage.setItem(KEY, String(Date.now()))
-    const check = () => {
-      const last = Number(localStorage.getItem(KEY) || 0)
-      if (last && Date.now() - last > LIMIT) {
-        localStorage.removeItem(KEY)
+    let lastWrite = 0
+    // Throttle: mousemove/scroll disparan sin parar; basta escribir cada 5 s.
+    const touch = () => {
+      const now = Date.now()
+      if (now - lastWrite < 5000) return
+      lastWrite = now
+      markActivity()
+    }
+    const check = (): boolean => {
+      if (isIdleExpired()) {
+        localStorage.removeItem(LAST_ACTIVITY_KEY)
         logout()
         navigate('/login')
+        return true
       }
+      return false
     }
-    check()
+    // Si ya expiró, NO tocar la marca: hacerlo reviviría la sesión otros
+    // 15 minutos si el cierre fallara o tardara.
+    if (check()) return
     touch()
-    const events = ['mousedown', 'keydown', 'touchstart', 'scroll']
+    const events = ['mousedown', 'keydown', 'touchstart', 'wheel', 'mousemove']
     events.forEach((e) => window.addEventListener(e, touch, { passive: true }))
+    // El contenido desplaza dentro de <main>, no en window: capture lo caza.
+    window.addEventListener('scroll', touch, { passive: true, capture: true })
     const onVisible = () => { if (document.visibilityState === 'visible') check() }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', check)
     const interval = setInterval(check, 30000)
     return () => {
       events.forEach((e) => window.removeEventListener(e, touch))
+      window.removeEventListener('scroll', touch, { capture: true })
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', check)
       clearInterval(interval)
