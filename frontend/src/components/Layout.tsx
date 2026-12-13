@@ -22,6 +22,7 @@ interface LayoutProps {
 
 export default function Layout({ children }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [mobileOpen, setMobileOpen] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
   const { user, logout } = useAuthStore()
@@ -46,15 +47,19 @@ export default function Layout({ children }: LayoutProps) {
 
   return (
     <div className="flex h-screen bg-[#081426]">
-      {/* Sidebar */}
-      <aside className={`${
-        sidebarOpen ? 'w-64' : 'w-20'
-      } bg-[#081426] text-white transition-all duration-300 flex flex-col`}>
+      {/* Fondo oscuro móvil */}
+      {mobileOpen && (
+        <div className="fixed inset-0 bg-black/60 z-30 lg:hidden" onClick={() => setMobileOpen(false)} />
+      )}
+      {/* Sidebar: cajón deslizable en móvil, fija en escritorio */}
+      <aside className={`fixed inset-y-0 left-0 z-40 w-64 transform transition-transform duration-300 lg:static lg:translate-x-0 ${
+        mobileOpen ? 'translate-x-0' : '-translate-x-full'
+      } ${sidebarOpen ? 'lg:w-64' : 'lg:w-20'} bg-[#081426] text-white flex flex-col`}>
         {/* Logo */}
         <div className="p-6 border-b border-white/10 flex items-center justify-between">
-          {sidebarOpen && (<div><h1 className="text-xl font-bold leading-none">FinanceAI <span className="text-cyan-300">Pro</span></h1><p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-cyan-300/80">By Climberforsuccess</p></div>)}
+          {(sidebarOpen || mobileOpen) && (<div><h1 className="text-xl font-bold leading-none">FinanceAI <span className="text-cyan-300">Pro</span></h1><p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-cyan-300/80">By Climberforsuccess</p></div>)}
           <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
+            onClick={() => { if (window.innerWidth < 1024) setMobileOpen(false); else setSidebarOpen(!sidebarOpen) }}
             className="p-2 hover:bg-[#0e2140] rounded transition"
           >
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
@@ -66,18 +71,18 @@ export default function Layout({ children }: LayoutProps) {
           {menuItems.map((item) => (
             <button
               key={item.path}
-              onClick={() => navigate(item.path)}
+              onClick={() => { navigate(item.path); setMobileOpen(false) }}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition text-sm ${location.pathname === item.path ? 'bg-cyan-300/15 text-cyan-200' : 'hover:bg-[#0e2140]'}`}
             >
               <item.icon size={20} className="flex-shrink-0" />
-              {sidebarOpen && <span>{item.label}</span>}
+              {(sidebarOpen || mobileOpen) && <span>{item.label}</span>}
             </button>
           ))}
         </nav>
 
         {/* User & Logout */}
         <div className="border-t border-white/10 p-4">
-          {sidebarOpen ? (
+          {(sidebarOpen || mobileOpen) ? (
             <div className="mb-4">
               <p className="text-sm text-slate-400">{language === 'es' ? 'Usuario' : 'User'}</p>
               <p className="font-semibold text-white truncate">{user?.email}</p>
@@ -88,7 +93,7 @@ export default function Layout({ children }: LayoutProps) {
             className="w-full flex items-center gap-3 px-4 py-2 bg-orange-500 hover:bg-orange-600 rounded-lg transition text-sm"
           >
             <LogOut size={18} />
-            {sidebarOpen && <span>{language === 'es' ? 'Salir' : 'Logout'}</span>}
+            {(sidebarOpen || mobileOpen) && <span>{language === 'es' ? 'Salir' : 'Logout'}</span>}
           </button>
         </div>
       </aside>
@@ -96,9 +101,16 @@ export default function Layout({ children }: LayoutProps) {
       {/* Main Content */}
       <main className="flex-1 overflow-auto">
         {/* Header */}
-        <header className="bg-[#081426] border-b border-white/10 px-8 py-4 sticky top-0 z-10">
-          <div className="flex justify-between items-center">
-            <h2 className="text-2xl font-bold text-white">
+        <header className="bg-[#081426] border-b border-white/10 px-4 sm:px-8 py-4 sticky top-0 z-10">
+          <div className="flex justify-between items-center gap-3">
+            <button
+              onClick={() => setMobileOpen(true)}
+              className="p-2 hover:bg-[#0e2140] rounded transition text-white lg:hidden"
+              aria-label="Abrir menú"
+            >
+              <Menu size={22} />
+            </button>
+            <h2 className="text-xl sm:text-2xl font-bold text-white flex-1 truncate">
               {language === 'es' ? 'Hola' : 'Hello'}, {user?.full_name || user?.email}
             </h2>
             <div className="flex items-center gap-4">
@@ -110,7 +122,7 @@ export default function Layout({ children }: LayoutProps) {
         </header>
 
         {/* Page Content */}
-        <div className="p-8">
+        <div className="p-4 sm:p-8">
           {children}
         </div>
       </main>
