@@ -39,6 +39,7 @@ export default function Transactions() {
     date: new Date().toISOString().split('T')[0],
     merchant: '',
     payment_method: 'credit_card',
+    card_id: '',
     notes: '',
   })
 
@@ -67,9 +68,14 @@ export default function Transactions() {
     return translated === key ? cat : translated
   }
 
+  const [cards, setCards] = useState<any[]>([])
+
   useEffect(() => {
     if (!user?.id) return
     loadTransactions()
+    apiClient.get('/api/cards')
+      .then((r) => setCards((r.data.data || []).filter((c: any) => c.card_type !== 'debit')))
+      .catch(() => setCards([]))
   }, [user?.id])
 
   const loadTransactions = async () => {
@@ -121,6 +127,7 @@ export default function Transactions() {
       date: transaction.date,
       merchant: transaction.merchant || '',
       payment_method: transaction.payment_method || 'credit_card',
+      card_id: '',
       notes: transaction.notes || '',
     })
     setEditingId(transaction.id)
@@ -149,6 +156,7 @@ export default function Transactions() {
       date: new Date().toISOString().split('T')[0],
       merchant: '',
       payment_method: 'credit_card',
+      card_id: '',
       notes: '',
     })
     setEditingId(null)
@@ -307,6 +315,35 @@ export default function Transactions() {
                 ))}
               </select>
             </div>
+
+            {formData.payment_method === 'credit_card' && formData.type === 'expense' && !editingId && (
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  {language === 'es' ? '¿Cuál tarjeta usaste?' : 'Which card did you use?'}
+                </label>
+                {cards.length > 0 ? (
+                  <select
+                    value={formData.card_id}
+                    onChange={(e) => setFormData({ ...formData, card_id: e.target.value })}
+                    className="w-full border rounded px-3 py-2"
+                    required
+                  >
+                    <option value="">{language === 'es' ? 'Selecciona tu tarjeta' : 'Select your card'}</option>
+                    {cards.map((c: any) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}{c.last_four ? ` •••• ${c.last_four}` : ''} — ${Number(c.balance || 0).toFixed(2)}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className="text-sm text-slate-400">
+                    {language === 'es'
+                      ? 'Aún no tienes tarjetas registradas. Agrégala en Tarjetas para llevar su saldo al día.'
+                      : 'No cards registered yet. Add one in Cards to track its balance.'}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="col-span-2">
               <label className="block text-sm font-medium mb-2">{t('transactions.notes')}</label>

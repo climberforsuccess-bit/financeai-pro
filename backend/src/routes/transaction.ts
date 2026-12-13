@@ -39,7 +39,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ error: 'Unauthorized' })
     }
 
-    const { amount, category, description, date, type, merchant, payment_method, notes } = req.body
+    const { amount, category, description, date, type, merchant, payment_method, notes, card_id } = req.body
 
     if (!amount || !category) {
       return res.status(400).json({ error: 'Amount and category required' })
@@ -64,7 +64,22 @@ router.post('/', async (req: AuthRequest, res: Response) => {
 
     if (error) throw error
 
-    res.status(201).json({ success: true, data })
+    // Tracking de tarjeta: gasto con tarjeta de crédito suma a su saldo
+    let cardBalance: number | null = null
+    if (card_id && (type || 'expense') === 'expense' && payment_method === 'credit_card') {
+      const { data: card } = await supabase
+        .from('cards')
+        .select('id, balance')
+        .eq('id', card_id)
+        .eq('profile_id', req.user.profile_id)
+        .single()
+      if (card) {
+        cardBalance = (Number(card.balance) || 0) + Number(amount)
+        await supabase.from('cards').update({ balance: cardBalance }).eq('id', card_id)
+      }
+    }
+
+    res.status(201).json({ success: true, data, card_balance: cardBalance })
   } catch (error: any) {
     console.error('Transaction POST error:', error)
     res.status(500).json({ error: error.message })
