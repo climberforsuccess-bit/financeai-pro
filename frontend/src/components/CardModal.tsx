@@ -24,9 +24,9 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
   const [formData, setFormData] = useState({
     name: '',
     bank: '',
-    balance: 0,
-    limit_amount: 0,
-    apr: 0,
+    balance: '',
+    limit_amount: '',
+    apr: '',
     color: '#0066FF',
     last_four: '',
     card_type: 'credit' as 'credit' | 'debit',
@@ -38,9 +38,9 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
       setFormData({
         name: initialData.name || '',
         bank: initialData.bank || '',
-        balance: initialData.balance || 0,
-        limit_amount: initialData.limit_amount || 0,
-        apr: initialData.apr || 0,
+        balance: initialData.balance ? String(initialData.balance) : '',
+        limit_amount: initialData.limit_amount ? String(initialData.limit_amount) : '',
+        apr: initialData.apr ? String(initialData.apr) : '',
         color: initialData.color || '#0066FF',
         last_four: initialData.last_four || '',
         card_type: initialData.card_type || 'credit',
@@ -53,7 +53,7 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
     setError(null)
 
     try {
-      await onSave(formData)
+      await onSave({ ...formData, balance: parseFloat(formData.balance) || 0, limit_amount: parseFloat(formData.limit_amount) || 0, apr: parseFloat(formData.apr) || 0 })
     } catch (err: any) {
       setError(err.message || 'Error saving card')
     }
@@ -143,7 +143,7 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
               <input
                 type="number"
                 value={formData.balance}
-                onChange={(e) => setFormData({ ...formData, balance: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => setFormData({ ...formData, balance: e.target.value })}
                 className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
                 placeholder="0.00"
                 step="0.01"
@@ -159,7 +159,7 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
               <input
                 type="number"
                 value={formData.limit_amount}
-                onChange={(e) => setFormData({ ...formData, limit_amount: parseFloat(e.target.value) || 0 })}
+                onChange={(e) => setFormData({ ...formData, limit_amount: e.target.value })}
                 className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
                 placeholder="0.00"
                 step="0.01"
@@ -175,7 +175,7 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
             <input
               type="number"
               value={formData.apr}
-              onChange={(e) => setFormData({ ...formData, apr: parseFloat(e.target.value) || 0 })}
+              onChange={(e) => setFormData({ ...formData, apr: e.target.value })}
               className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
               placeholder="0.00"
               step="0.01"
