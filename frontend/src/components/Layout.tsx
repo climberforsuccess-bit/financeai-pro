@@ -40,23 +40,33 @@ export default function Layout({ children }: LayoutProps) {
     { icon: Settings, label: t('common.settings') || (language === 'es' ? 'Configuración' : 'Settings'), path: '/settings' }
   ]
 
-  // Cierre automático tras 15 minutos de inactividad (app financiera)
+  // Cierre automático tras 15 minutos de inactividad (app financiera).
+  // Marca de tiempo real: los temporizadores se duermen en segundo plano.
   useEffect(() => {
     const LIMIT = 15 * 60 * 1000
-    let timer: ReturnType<typeof setTimeout>
-    const reset = () => {
-      clearTimeout(timer)
-      timer = setTimeout(() => {
+    const KEY = 'lastActivityAt'
+    const touch = () => localStorage.setItem(KEY, String(Date.now()))
+    const check = () => {
+      const last = Number(localStorage.getItem(KEY) || 0)
+      if (last && Date.now() - last > LIMIT) {
+        localStorage.removeItem(KEY)
         logout()
         navigate('/login')
-      }, LIMIT)
+      }
     }
+    check()
+    touch()
     const events = ['mousedown', 'keydown', 'touchstart', 'scroll']
-    events.forEach((e) => window.addEventListener(e, reset, { passive: true }))
-    reset()
+    events.forEach((e) => window.addEventListener(e, touch, { passive: true }))
+    const onVisible = () => { if (document.visibilityState === 'visible') check() }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', check)
+    const interval = setInterval(check, 30000)
     return () => {
-      clearTimeout(timer)
-      events.forEach((e) => window.removeEventListener(e, reset))
+      events.forEach((e) => window.removeEventListener(e, touch))
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', check)
+      clearInterval(interval)
     }
   }, [])
 
