@@ -58,6 +58,10 @@ export default function Debts() {
   const [simPlan, setSimPlan] = useState<PayoffPlan | null>(null)
   const [simOther, setSimOther] = useState<PayoffPlan | null>(null)
   const [simError, setSimError] = useState<string | null>(null)
+  const [payDebt, setPayDebt] = useState<any | null>(null)
+  const [payAmount, setPayAmount] = useState('')
+  const [payDate, setPayDate] = useState(new Date().toISOString().split('T')[0])
+  const [paying, setPaying] = useState(false)
   const [formData, setFormData] = useState({
     name: '',
     total_amount: '',
@@ -110,6 +114,48 @@ export default function Debts() {
       await loadData()
     } catch (err: any) {
       setError(err.response?.data?.error || err.message || 'Error deleting debt')
+    }
+  }
+
+  const handlePay = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!payDebt) return
+    const amount = parseFloat(payAmount)
+    if (!amount || amount <= 0) {
+      setError(language === 'es' ? 'Escribe un monto de pago válido.' : 'Enter a valid payment amount.')
+      return
+    }
+    setPaying(true)
+    setError(null)
+    let txCreated = false
+    try {
+      await apiClient.post('/api/transactions', {
+        amount,
+        category: 'debt',
+        description: language === 'es' ? `Pago ${payDebt.name}` : `Payment ${payDebt.name}`,
+        date: payDate,
+        type: 'expense',
+        payment_method: 'transfer',
+      })
+      txCreated = true
+      const newBalance = Math.max(0, (Number(payDebt.current_balance) || 0) - amount)
+      const newPaid = (Number(payDebt.amount_paid) || 0) + amount
+      await apiClient.put(`/api/debts/${payDebt.id}`, {
+        current_balance: newBalance,
+        amount_paid: newPaid,
+      })
+      setPayDebt(null)
+      setPayAmount('')
+      await loadData()
+    } catch (err: any) {
+      const base = err.response?.data?.error || err.message || 'Error'
+      setError(txCreated
+        ? (language === 'es'
+          ? `La transacción se creó pero no se pudo actualizar el saldo de la deuda (${base}). Revisa la deuda y ajusta el balance manualmente.`
+          : `The transaction was created but the debt balance could not be updated (${base}). Check the debt and adjust the balance manually.`)
+        : base)
+    } finally {
+      setPaying(false)
     }
   }
 
@@ -664,12 +710,20 @@ export default function Debts() {
                     </td>
                     <td className="py-3 px-4 text-center">
                       {!debt.isCard && (
+                        <div className="flex gap-2 justify-center">
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setPayDebt(debt); setPayAmount(''); setPayDate(new Date().toISOString().split('T')[0]) }}
+                          className="px-3 py-1 rounded-lg bg-cyan-300/15 text-cyan-200 hover:bg-cyan-300/30 text-xs font-medium transition whitespace-nowrap"
+                        >
+                          {language === 'es' ? 'Registrar pago' : 'Record payment'}
+                        </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); handleDelete(debt) }}
                           className="px-3 py-1 rounded-lg bg-red-500/15 text-red-300 hover:bg-red-500/30 text-xs font-medium transition"
                         >
                           {language === 'es' ? 'Eliminar' : 'Delete'}
                         </button>
+                        </div>
                       )}
                     </td>
                   </tr>
@@ -683,6 +737,38 @@ export default function Debts() {
           </div>
         )}
       </div>
+
+      {payDebt && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 px-4" onClick={() => setPayDebt(null)}>
+          <form onSubmit={handlePay} onClick={(e) => e.stopPropagation()} className="bg-[#0e2140] rounded-xl shadow-lg max-w-sm w-full p-6 space-y-4">
+            <h2 className="text-xl font-bold text-white">
+              {language === 'es' ? `Registrar pago — ${payDebt.name}` : `Record payment — ${payDebt.name}`}
+            </h2>
+            <p className="text-sm text-slate-300">
+              {language === 'es' ? 'Balance actual' : 'Current balance'}: ${Number(payDebt.current_balance || 0).toFixed(2)}
+            </p>
+            {error && <div className="rounded-lg bg-red-500/15 border border-red-400/40 text-red-200 px-4 py-3 text-sm">{error}</div>}
+            <div>
+              <label className="block text-sm font-medium text-slate-200 mb-1">{language === 'es' ? 'Monto del pago ($)' : 'Payment amount ($)'}</label>
+              <input type="number" step="0.01" min="0" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder="0.00" required
+                className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-200 mb-1">{language === 'es' ? 'Fecha' : 'Date'}</label>
+              <input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} required
+                className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none" />
+            </div>
+            <div className="flex gap-3">
+              <button type="submit" disabled={paying} className="flex-1 bg-cyan-300 text-[#081426] font-bold px-4 py-2 rounded-lg hover:bg-cyan-200 disabled:bg-gray-400">
+                {paying ? (language === 'es' ? 'Guardando…' : 'Saving…') : (language === 'es' ? 'Guardar pago' : 'Save payment')}
+              </button>
+              <button type="button" onClick={() => setPayDebt(null)} className="flex-1 bg-white/10 text-white px-4 py-2 rounded-lg hover:bg-white/20">
+                {language === 'es' ? 'Cancelar' : 'Cancel'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {selectedDebt && !selectedDebt.is_card && (
         <DebtDetailModal 

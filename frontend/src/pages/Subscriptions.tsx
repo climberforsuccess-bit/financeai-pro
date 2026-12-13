@@ -410,10 +410,21 @@ export default function Subscriptions() {
             <tbody className="divide-y">
               {subscriptions.map((sub) => {
                 const daysLeft = getDaysUntilBilling(sub.next_billing_date)
+                const normName = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '')
+                const isDup = sub.status === 'active' && subscriptions.some((other) =>
+                  other.id !== sub.id && other.status === 'active' && (
+                    normName(other.name) === normName(sub.name)
+                    || (Math.abs(Number(other.amount) - Number(sub.amount)) < 0.001 && other.category === sub.category)
+                  ))
                 return (
                   <tr key={sub.id} className="hover:bg-[#0a1a33]">
                     <td className="px-6 py-4 text-sm font-medium text-white">
                       {sub.name}
+                      {isDup && (
+                        <span className="ml-2 rounded-full bg-amber-400/15 border border-amber-400/40 px-2 py-0.5 text-xs font-semibold text-amber-300">
+                          {language === 'es' ? 'Posible duplicada' : 'Possible duplicate'}
+                        </span>
+                      )}
                       {sub.shared_with && (
                         <span className="ml-2 rounded-full bg-green-400/15 px-2 py-0.5 text-xs font-semibold text-green-300">
                           Compartida con {sub.shared_with}

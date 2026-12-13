@@ -234,6 +234,28 @@ export default function Transactions() {
       {showForm && (
         <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
           <h2 className="text-2xl font-bold mb-6">{editingId ? t('transactions.editTitle') : t('transactions.newTitle')}</h2>
+          {(() => {
+            const amt = parseFloat(formData.amount)
+            if (!amt || !formData.description.trim()) return null
+            const norm = (x: string) => x.toLowerCase().trim()
+            const dup = transactions.find((tx) => {
+              if (editingId && tx.id === editingId) return false
+              if (Math.abs(Number(tx.amount) - amt) > 0.001) return false
+              const descMatch = norm(tx.description || '') === norm(formData.description)
+                || (!!formData.merchant.trim() && norm(tx.merchant || '') === norm(formData.merchant))
+              if (!descMatch) return false
+              const days = Math.abs(new Date(tx.date).getTime() - new Date(formData.date).getTime()) / 86400000
+              return days <= 3
+            })
+            if (!dup) return null
+            return (
+              <div className="mb-4 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 px-4 py-3 text-sm">
+                {language === 'es'
+                  ? `Posible duplicado: ya registraste $${Number(dup.amount).toFixed(2)} en ${dup.description} el ${new Date(dup.date).toLocaleDateString('es-ES')}. Puedes guardar igual si es otro gasto.`
+                  : `Possible duplicate: you already recorded $${Number(dup.amount).toFixed(2)} for ${dup.description} on ${new Date(dup.date).toLocaleDateString('en-US')}. You can still save it if it's a separate expense.`}
+              </div>
+            )
+          })()}
           <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
               <label className="block text-sm font-medium mb-2">{t('transactions.description')}</label>
