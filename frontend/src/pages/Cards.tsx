@@ -44,8 +44,8 @@ const getTextColor = (hexColor: string): string => {
 }
 
 const getUtilizationColor = (utilization: number) => {
-  if (utilization < 30) return '#FFFFFF'
-  if (utilization < 50) return '#FF9500'
+  if (utilization < 30) return '#22C55E'
+  if (utilization <= 50) return '#F59E0B'
   return '#FF2D2D'
 }
 
@@ -198,7 +198,7 @@ export default function Cards() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                 <div>
                   <p className="text-slate-300 text-sm">{language === 'es' ? 'Utilización total' : 'Total utilization'}</p>
-                  <p className={`text-3xl font-bold ${totalUtil > 75 ? 'text-red-400' : totalUtil > 30 ? 'text-amber-400' : 'text-cyan-300'}`}>
+                  <p className={`text-3xl font-bold ${totalUtil > 50 ? 'text-red-400' : totalUtil >= 30 ? 'text-amber-400' : 'text-green-400'}`}>
                     {totalUtil.toFixed(1)}%
                   </p>
                   <p className="text-slate-400 text-xs mt-1">${totalBalance.toFixed(2)} / ${totalLimit.toFixed(2)}</p>
@@ -218,11 +218,11 @@ export default function Cards() {
               {alerts.length > 0 && (
                 <div className="space-y-2">
                   {alerts.map(({ card, util }) => (
-                    <div key={card.id} className={`rounded-lg px-4 py-3 text-sm border ${util > 75 ? 'bg-red-500/15 border-red-400/40 text-red-200' : 'bg-amber-500/15 border-amber-400/40 text-amber-200'}`}>
-                      {util > 75
+                    <div key={card.id} className={`rounded-lg px-4 py-3 text-sm border ${util > 50 ? 'bg-red-500/15 border-red-400/40 text-red-200' : 'bg-amber-500/15 border-amber-400/40 text-amber-200'}`}>
+                      {util > 50
                         ? (language === 'es'
-                          ? `⚠️ ${card.name} está al ${util.toFixed(0)}% de su límite. Bajarla del 75% protege tu crédito y tu bolsillo.`
-                          : `⚠️ ${card.name} is at ${util.toFixed(0)}% of its limit. Getting it below 75% protects your credit and your wallet.`)
+                          ? `⚠️ ${card.name} está al ${util.toFixed(0)}% de su límite. Bajarla del 50% protege tu crédito y tu bolsillo.`
+                          : `⚠️ ${card.name} is at ${util.toFixed(0)}% of its limit. Getting it below 50% protects your credit and your wallet.`)
                         : (language === 'es'
                           ? `${card.name} está al ${util.toFixed(0)}% de su límite. Por encima del 30% empieza a pesar en tu crédito.`
                           : `${card.name} is at ${util.toFixed(0)}% of its limit. Above 30% it starts hurting your credit.`)}
