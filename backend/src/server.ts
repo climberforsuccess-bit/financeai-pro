@@ -22,6 +22,8 @@ const corsOptions = {
     'http://localhost:5173',
     ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
     /\.vercel\.app$/,
+    'https://climberforsuccess.online',
+    'https://www.climberforsuccess.online',
   ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
