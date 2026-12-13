@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
-import LanguageToggle from '../components/LanguageToggle'
 import DebtDetailModal from '../components/DebtDetailModal'
 import apiClient from '../services/apiClient'
 import {
@@ -296,7 +295,6 @@ export default function Debts() {
           <p className="text-slate-300 mt-2">Total: ${totalDebt.toFixed(2)}</p>
         </div>
         <div className="flex gap-4">
-          <LanguageToggle />
           <button
             onClick={() => setShowForm(!showForm)}
             className="bg-cyan-300 text-[#081426] font-bold px-4 py-2 rounded-lg hover:bg-cyan-200"

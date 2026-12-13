@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
-import LanguageToggle from '../components/LanguageToggle'
 import CardModal from '../components/CardModal'
 import apiClient from '../services/apiClient'
 
@@ -154,7 +153,6 @@ export default function Cards() {
             </p>
           </div>
           <div className="flex gap-4">
-            <LanguageToggle />
             <button
               onClick={handleAddCard}
               className="bg-cyan-300 hover:bg-cyan-200 text-[#081426] px-6 py-2 rounded-lg font-medium transition"

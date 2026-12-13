@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
-import LanguageToggle from '../components/LanguageToggle'
 import apiClient from '../services/apiClient'
 import {
   BarChart, Bar, PieChart, Pie, Cell,
@@ -207,7 +206,6 @@ export default function Reports() {
                 : 'Detailed analysis of your financial situation'}
             </p>
           </div>
-          <LanguageToggle />
         </div>
 
         {/* Error */}
