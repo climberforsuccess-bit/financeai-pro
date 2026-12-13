@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
@@ -39,6 +39,26 @@ export default function Layout({ children }: LayoutProps) {
     { icon: MessageSquare, label: language === 'es' ? 'Asistente IA' : 'AI Assistant', path: '/ai-assistant' },
     { icon: Settings, label: t('common.settings') || (language === 'es' ? 'Configuración' : 'Settings'), path: '/settings' }
   ]
+
+  // Cierre automático tras 15 minutos de inactividad (app financiera)
+  useEffect(() => {
+    const LIMIT = 15 * 60 * 1000
+    let timer: ReturnType<typeof setTimeout>
+    const reset = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        logout()
+        navigate('/login')
+      }, LIMIT)
+    }
+    const events = ['mousedown', 'keydown', 'touchstart', 'scroll']
+    events.forEach((e) => window.addEventListener(e, reset, { passive: true }))
+    reset()
+    return () => {
+      clearTimeout(timer)
+      events.forEach((e) => window.removeEventListener(e, reset))
+    }
+  }, [])
 
   const handleLogout = () => {
     logout()
