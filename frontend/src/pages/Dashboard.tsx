@@ -35,6 +35,7 @@ export default function Dashboard() {
     const loadDashboard = async () => {
       try {
         setError(null)
+        await apiClient.post('/api/subscriptions/process-due', {}).catch(() => {})
         const response = await apiClient.get('/api/dashboard')
         setData(response.data.data)
       } catch (err: any) {

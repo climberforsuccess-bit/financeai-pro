@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useLanguage } from '../context/LanguageContext'
 import { useAuthStore } from '../stores/authStore'
+import apiClient from '../services/apiClient'
 
 interface Subscription {
   id: string
@@ -42,6 +43,7 @@ interface FormData {
   notes: string
   shared_with: string
   my_share: string
+  card_id: string
 }
 
 const initialForm: FormData = {
@@ -53,11 +55,12 @@ const initialForm: FormData = {
   status: 'active',
   currency: 'USD',
   notify_days_before: '3',
-  auto_charge: false,
+  auto_charge: true,
   payment_method: 'credit_card',
   notes: '',
   shared_with: '',
   my_share: '',
+  card_id: '',
 }
 
 export default function Subscriptions() {
@@ -69,9 +72,16 @@ export default function Subscriptions() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [formData, setFormData] = useState<FormData>(initialForm)
 
+  const [cards, setCards] = useState<any[]>([])
+
   useEffect(() => {
     if (user?.id) {
-      fetchSubscriptions()
+      // Cobros automáticos vencidos: transacción + saldo de tarjeta
+      apiClient.post('/api/subscriptions/process-due', {})
+        .catch(() => {})
+        .finally(() => fetchSubscriptions())
+      supabase.from('cards').select('*').eq('profile_id', user.id)
+        .then(({ data }) => setCards((data || []).filter((c: any) => c.card_type !== 'debit')))
     } else {
       setLoading(false)
     }
@@ -110,6 +120,7 @@ export default function Subscriptions() {
       notes: formData.notes || null,
       shared_with: formData.shared_with || null,
       my_share: formData.my_share ? parseFloat(formData.my_share) : null,
+      card_id: formData.card_id || null,
     }
 
     if (editingId) {
@@ -151,6 +162,7 @@ export default function Subscriptions() {
       notes: subscription.notes || '',
       shared_with: subscription.shared_with || '',
       my_share: subscription.my_share != null ? subscription.my_share.toString() : '',
+      card_id: subscription.card_id || '',
     })
     setEditingId(subscription.id)
     setShowForm(true)
@@ -330,6 +342,18 @@ export default function Subscriptions() {
               onChange={(e) => setFormData({ ...formData, my_share: e.target.value })}
               className="border rounded px-3 py-2"
             />
+            <select
+              value={formData.card_id}
+              onChange={(e) => setFormData({ ...formData, card_id: e.target.value })}
+              className="border rounded px-3 py-2"
+            >
+              <option value="">{language === 'es' ? '¿Con cuál tarjeta se paga?' : 'Which card pays it?'}</option>
+              {cards.map((c: any) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}{c.last_four ? ` •••• ${c.last_four}` : ''}
+                </option>
+              ))}
+            </select>
             <textarea
               placeholder={language === 'es' ? 'Notas' : 'Notes'}
               value={formData.notes}
