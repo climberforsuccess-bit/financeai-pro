@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import apiClient from '../services/apiClient'
-import { Trash2, Edit2, Plus } from 'lucide-react'
+import { Trash2, Edit2, Plus, Download } from 'lucide-react'
 
 interface Transaction {
   id: string
@@ -18,9 +18,24 @@ interface Transaction {
   status?: string
 }
 
+const money = (n: number) =>
+  `$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+// Las fechas vienen como 'YYYY-MM-DD'. new Date('2026-12-14') se parsea como
+// medianoche UTC y en America/New_York se muestra el día anterior (13/12).
+// Parsear siempre como fecha local.
+const dateKey = (d: string) => String(d || '').slice(0, 10)
+const parseLocalDate = (d: string) => new Date(`${dateKey(d)}T00:00:00`)
+const localTodayKey = () => {
+  const n = new Date()
+  const p = (x: number) => String(x).padStart(2, '0')
+  return `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`
+}
+
 export default function Transactions() {
   const { user } = useAuthStore()
   const { language, t } = useLanguage()
+  const es = language === 'es'
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -37,7 +52,7 @@ export default function Transactions() {
     amount: '',
     type: 'expense' as 'income' | 'expense',
     category: 'food',
-    date: new Date().toISOString().split('T')[0],
+    date: localTodayKey(),
     merchant: '',
     payment_method: 'credit_card',
     card_id: '',
@@ -56,7 +71,7 @@ export default function Transactions() {
     { value: 'transfer', label: t('paymentMethod.transfer') },
     { value: 'check', label: t('paymentMethod.check') },
     { value: 'other', label: t('paymentMethod.other') },
-    { value: 'card_payment', label: language === 'es' ? 'Pago a tarjeta' : 'Card payment' },
+    { value: 'card_payment', label: es ? 'Pago a tarjeta' : 'Card payment' },
   ]
 
   const translatePaymentMethod = (method: string): string => {
@@ -126,7 +141,7 @@ export default function Transactions() {
       amount: transaction.amount.toString(),
       type: transaction.type,
       category: transaction.category,
-      date: transaction.date,
+      date: dateKey(transaction.date),
       merchant: transaction.merchant || '',
       payment_method: transaction.payment_method || 'credit_card',
       card_id: transaction.card_id || '',
@@ -134,10 +149,11 @@ export default function Transactions() {
     })
     setEditingId(transaction.id)
     setShowForm(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm(language === 'es' ? '¿Eliminar esta transacción?' : 'Delete this transaction?')) return
+    if (!confirm(es ? '¿Eliminar esta transacción?' : 'Delete this transaction?')) return
 
     try {
       setError(null)
@@ -155,7 +171,7 @@ export default function Transactions() {
       amount: '',
       type: 'expense',
       category: 'food',
-      date: new Date().toISOString().split('T')[0],
+      date: localTodayKey(),
       merchant: '',
       payment_method: 'credit_card',
       card_id: '',
@@ -164,20 +180,88 @@ export default function Transactions() {
     setEditingId(null)
   }
 
-  const filteredTransactions = transactions.filter(tx => {
+  // Comparación de fechas como texto 'YYYY-MM-DD' (orden lexicográfico = cronológico),
+  // sin pasar por Date/UTC.
+  const filteredTransactions = useMemo(() => transactions.filter(tx => {
     const matchesSearch = tx.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          (tx.merchant?.toLowerCase().includes(searchTerm.toLowerCase()))
     const matchesType = filterType === 'all' || tx.type === filterType
     const matchesCategory = filterCategory === 'all' || tx.category === filterCategory
-    const txDate = new Date(tx.date)
-    const matchesDateFrom = !filterDateFrom || txDate >= new Date(filterDateFrom)
-    const matchesDateTo = !filterDateTo || txDate <= new Date(filterDateTo)
-
+    const k = dateKey(tx.date)
+    const matchesDateFrom = !filterDateFrom || k >= filterDateFrom
+    const matchesDateTo = !filterDateTo || k <= filterDateTo
     return matchesSearch && matchesType && matchesCategory && matchesDateFrom && matchesDateTo
-  })
+  }), [transactions, searchTerm, filterType, filterCategory, filterDateFrom, filterDateTo])
 
-  const totalIncome = filteredTransactions.filter(tx => tx.type === 'income').reduce((sum, tx) => sum + tx.amount, 0)
-  const totalExpense = filteredTransactions.filter(tx => tx.type === 'expense').reduce((sum, tx) => sum + tx.amount, 0)
+  const filtersActive = !!(searchTerm || filterType !== 'all' || filterCategory !== 'all' || filterDateFrom || filterDateTo)
+  const filteredIncome = filteredTransactions.filter(tx => tx.type === 'income').reduce((s, tx) => s + (Number(tx.amount) || 0), 0)
+  const filteredExpense = filteredTransactions.filter(tx => tx.type === 'expense').reduce((s, tx) => s + (Number(tx.amount) || 0), 0)
+
+  // ── Héroe del mes en curso (determinista, sobre TODAS las transacciones,
+  //    no sobre los filtros) ──────────────────────────────────────────────
+  const hero = useMemo(() => {
+    const now = new Date()
+    const y = now.getFullYear(), m = now.getMonth(), today = now.getDate()
+    const monthKey = `${y}-${String(m + 1).padStart(2, '0')}`
+    const prev = new Date(y, m - 1, 1)
+    const prevKey = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`
+    // Mismo período del mes anterior: del día 1 al mismo día de hoy
+    // (tope = último día de ese mes si hoy es 29/30/31 y el anterior es más corto).
+    const prevLastDay = new Date(prev.getFullYear(), prev.getMonth() + 1, 0).getDate()
+    const prevCutoffDay = Math.min(today, prevLastDay)
+
+    let income = 0, expense = 0, prevIncome = 0, prevExpense = 0, prevCount = 0
+    const byCategory = new Map<string, number>()
+    for (const tx of transactions) {
+      const k = dateKey(tx.date)
+      const amt = Number(tx.amount) || 0
+      if (k.startsWith(monthKey)) {
+        if (tx.type === 'income') income += amt
+        else { expense += amt; byCategory.set(tx.category, (byCategory.get(tx.category) || 0) + amt) }
+      } else if (k.startsWith(prevKey) && Number(k.slice(8, 10)) <= prevCutoffDay) {
+        prevCount++
+        if (tx.type === 'income') prevIncome += amt
+        else prevExpense += amt
+      }
+    }
+    const topCategories = [...byCategory.entries()]
+      .map(([category, total]) => ({ category, total, pct: expense > 0 ? (total / expense) * 100 : 0 }))
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 3)
+    return {
+      monthName: now.toLocaleDateString(es ? 'es-US' : 'en-US', { month: 'long', year: 'numeric' }),
+      prevMonthName: prev.toLocaleDateString(es ? 'es-US' : 'en-US', { month: 'long' }),
+      today, prevCutoffDay,
+      income, expense, balance: income - expense,
+      prevIncome, prevExpense, prevBalance: prevIncome - prevExpense, prevCount,
+      topCategories,
+    }
+  }, [transactions, es])
+
+  // ── Lista agrupada por día, más reciente primero ────────────────────────
+  const grouped = useMemo(() => {
+    const sorted = [...filteredTransactions].sort((a, b) => dateKey(b.date).localeCompare(dateKey(a.date)))
+    const groups: { key: string; items: Transaction[]; net: number }[] = []
+    for (const tx of sorted) {
+      const k = dateKey(tx.date)
+      let g = groups[groups.length - 1]
+      if (!g || g.key !== k) { g = { key: k, items: [], net: 0 }; groups.push(g) }
+      g.items.push(tx)
+      g.net += (tx.type === 'income' ? 1 : -1) * (Number(tx.amount) || 0)
+    }
+    return groups
+  }, [filteredTransactions])
+
+  const dayLabel = (k: string) => {
+    const todayK = localTodayKey()
+    const yest = new Date(); yest.setDate(yest.getDate() - 1)
+    const p = (x: number) => String(x).padStart(2, '0')
+    const yestK = `${yest.getFullYear()}-${p(yest.getMonth() + 1)}-${p(yest.getDate())}`
+    const fecha = parseLocalDate(k).toLocaleDateString(es ? 'es-US' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' })
+    if (k === todayK) return `${es ? 'Hoy' : 'Today'} · ${fecha}`
+    if (k === yestK) return `${es ? 'Ayer' : 'Yesterday'} · ${fecha}`
+    return fecha
+  }
 
   if (loading) return <div className="p-8">{t('common.loading')}</div>
   if (error) return <div className="p-8 text-red-600">{t('common.error')}: {error}</div>
@@ -185,7 +269,7 @@ export default function Transactions() {
   const exportCsv = () => {
     const header = 'fecha,descripcion,comercio,categoria,tipo,monto'
     const rows = filteredTransactions.map(tx =>
-      [tx.date, `"${(tx.description || '').replace(/"/g, '""')}"`, `"${(tx.merchant || '').replace(/"/g, '""')}"`, tx.category, tx.type, tx.amount].join(',')
+      [dateKey(tx.date), `"${(tx.description || '').replace(/"/g, '""')}"`, `"${(tx.merchant || '').replace(/"/g, '""')}"`, tx.category, tx.type, tx.amount].join(',')
     )
     const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -196,44 +280,108 @@ export default function Transactions() {
     URL.revokeObjectURL(url)
   }
 
+  // Comparación honesta: diferencia contra el mismo período del mes anterior.
+  // Sin movimientos en ese período no se inventa porcentaje: se dice.
+  const deltaLine = (current: number, prev: number, invertGood: boolean) => {
+    if (hero.prevCount === 0) return null
+    const diff = current - prev
+    if (Math.abs(diff) < 0.005)
+      return <span className="text-slate-400">{es ? 'igual que' : 'same as'} {hero.prevMonthName} 1–{hero.prevCutoffDay}</span>
+    const good = invertGood ? diff < 0 : diff > 0
+    const pct = prev > 0 ? ` (${diff > 0 ? '+' : '−'}${Math.abs((diff / prev) * 100).toFixed(0)}%)` : ''
+    return (
+      <span className={good ? 'text-green-400' : 'text-red-400'}>
+        {diff > 0 ? '▲ +' : '▼ −'}{money(diff)}{pct}
+        <span className="text-slate-400"> {es ? 'vs' : 'vs'} {hero.prevMonthName} 1–{hero.prevCutoffDay}</span>
+      </span>
+    )
+  }
+
   return (
-    <div className="p-8 max-w-6xl mx-auto">
-      <div className="flex justify-between items-center mb-8">
-        <h1 className="text-4xl font-bold text-white">{t('transactions.title')}</h1>
-        <button
-          onClick={() => {
-            resetForm()
-            setShowForm(true)
-          }}
-          className="bg-cyan-300 text-[#081426] font-bold px-4 py-2 rounded-lg hover:bg-cyan-200 flex items-center gap-2"
-        >
-          <Plus size={20} /> {t('transactions.addNew')}
-        </button>
-        <button
-          onClick={exportCsv}
-          className="ml-3 bg-[#0e2140] border border-cyan-300/40 text-cyan-200 font-semibold px-4 py-2 rounded-lg hover:bg-[#12294d]"
-        >
-          Exportar CSV
-        </button>
+    <div className="p-4 sm:p-8 max-w-6xl mx-auto">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+        <h1 className="text-3xl sm:text-4xl font-bold text-white">{t('transactions.title')}</h1>
+        <div className="flex gap-2">
+          <button
+            onClick={exportCsv}
+            className="bg-[#0e2140] border border-cyan-300/40 text-cyan-200 font-semibold px-3 sm:px-4 py-2 rounded-lg hover:bg-[#12294d] flex items-center gap-2 text-sm sm:text-base"
+          >
+            <Download size={18} /> CSV
+          </button>
+          <button
+            onClick={() => { resetForm(); setShowForm(true) }}
+            className="bg-cyan-300 text-[#081426] font-bold px-3 sm:px-4 py-2 rounded-lg hover:bg-cyan-200 flex items-center gap-2 text-sm sm:text-base"
+          >
+            <Plus size={20} /> {t('transactions.addNew')}
+          </button>
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3 mb-8">
-        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
-          <p className="text-xs uppercase tracking-widest text-slate-400">{t('transactions.incomeTotal')}</p>
-          <p className="mt-2 text-3xl font-extrabold text-green-400">${totalIncome.toFixed(2)}</p>
+      {/* 1. HÉROE DEL MES */}
+      <div className="rounded-2xl p-6 sm:p-8 mb-6 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-cyan-300/30">
+        <p className="text-slate-300 text-sm capitalize">
+          {es ? `Gasto de ${hero.monthName} (día 1 a hoy, ${hero.today})` : `Spending in ${hero.monthName} (day 1 to today, ${hero.today})`}
+        </p>
+        <p className="text-4xl sm:text-5xl font-bold text-white mt-1">{money(hero.expense)}</p>
+        <p className="mt-2 text-sm">
+          {hero.prevCount === 0
+            ? <span className="text-slate-400">{es
+                ? `Sin movimientos registrados en ${hero.prevMonthName} (1–${hero.prevCutoffDay}) para comparar.`
+                : `No movements logged in ${hero.prevMonthName} (1–${hero.prevCutoffDay}) to compare against.`}</span>
+            : deltaLine(hero.expense, hero.prevExpense, true)}
+        </p>
+
+        <div className="grid grid-cols-2 gap-4 mt-6">
+          <div className="rounded-xl bg-[#081426]/60 border border-white/10 p-4">
+            <p className="text-xs uppercase tracking-widest text-slate-400">{es ? 'Ingresos del mes' : 'Income this month'}</p>
+            <p className="mt-1 text-2xl font-extrabold text-green-400">{money(hero.income)}</p>
+            <p className="mt-1 text-xs">{deltaLine(hero.income, hero.prevIncome, false)}</p>
+          </div>
+          <div className="rounded-xl bg-[#081426]/60 border border-white/10 p-4">
+            <p className="text-xs uppercase tracking-widest text-slate-400">{es ? 'Balance del mes' : 'Balance this month'}</p>
+            <p className={`mt-1 text-2xl font-extrabold ${hero.balance >= 0 ? 'text-cyan-300' : 'text-red-400'}`}>
+              {hero.balance < 0 ? '−' : ''}{money(hero.balance)}
+            </p>
+            <p className="mt-1 text-xs">{deltaLine(hero.balance, hero.prevBalance, false)}</p>
+          </div>
         </div>
-        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
-          <p className="text-xs uppercase tracking-widest text-slate-400">{t('transactions.expenseTotal')}</p>
-          <p className="mt-2 text-3xl font-extrabold text-red-400">${totalExpense.toFixed(2)}</p>
-        </div>
-        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
-          <p className="text-xs uppercase tracking-widest text-slate-400">Balance</p>
-          <p className={`mt-2 text-3xl font-extrabold ${totalIncome - totalExpense >= 0 ? 'text-cyan-300' : 'text-red-400'}`}>${(totalIncome - totalExpense).toFixed(2)}</p>
-        </div>
+
+        {/* 2. TOP CATEGORÍAS DEL MES */}
+        {hero.topCategories.length > 0 ? (
+          <div className="mt-6">
+            <p className="text-xs uppercase tracking-widest text-slate-400 mb-3">
+              {es ? 'En qué se fue este mes' : 'Where it went this month'}
+            </p>
+            <ul className="space-y-3">
+              {hero.topCategories.map(({ category, total, pct }) => (
+                <li key={category}>
+                  <div className="flex justify-between gap-3 text-sm mb-1">
+                    <span className="text-slate-100">{translateCategory(category)}</span>
+                    <span className="text-slate-300 whitespace-nowrap">
+                      <b className="text-white">{money(total)}</b> · {pct.toFixed(0)}% {es ? 'del gasto' : 'of spending'}
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-700 overflow-hidden">
+                    <div className="h-full bg-cyan-300 rounded-full" style={{ width: `${Math.min(100, pct)}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p className="text-slate-500 text-xs mt-3">
+              {es
+                ? 'Incluye todo gasto registrado del mes, también pagos de deuda/tarjeta si los registraste como gasto.'
+                : 'Includes every expense logged this month, including debt/card payments if you logged them as expenses.'}
+            </p>
+          </div>
+        ) : (
+          <p className="text-slate-400 text-sm mt-6">
+            {es ? 'Aún no hay gastos registrados este mes.' : 'No expenses logged yet this month.'}
+          </p>
+        )}
       </div>
 
       {showForm && (
-        <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
+        <div className="bg-[#0e2140] rounded-lg shadow p-4 sm:p-6 mb-8">
           <h2 className="text-2xl font-bold mb-6">{editingId ? t('transactions.editTitle') : t('transactions.newTitle')}</h2>
           {(() => {
             const amt = parseFloat(formData.amount)
@@ -245,20 +393,20 @@ export default function Transactions() {
               const descMatch = norm(tx.description || '') === norm(formData.description)
                 || (!!formData.merchant.trim() && norm(tx.merchant || '') === norm(formData.merchant))
               if (!descMatch) return false
-              const days = Math.abs(new Date(tx.date).getTime() - new Date(formData.date).getTime()) / 86400000
+              const days = Math.abs(parseLocalDate(tx.date).getTime() - parseLocalDate(formData.date).getTime()) / 86400000
               return days <= 3
             })
             if (!dup) return null
             return (
               <div className="mb-4 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 px-4 py-3 text-sm">
-                {language === 'es'
-                  ? `Posible duplicado: ya registraste $${Number(dup.amount).toFixed(2)} en ${dup.description} el ${new Date(dup.date).toLocaleDateString('es-ES')}. Puedes guardar igual si es otro gasto.`
-                  : `Possible duplicate: you already recorded $${Number(dup.amount).toFixed(2)} for ${dup.description} on ${new Date(dup.date).toLocaleDateString('en-US')}. You can still save it if it's a separate expense.`}
+                {es
+                  ? `Posible duplicado: ya registraste $${Number(dup.amount).toFixed(2)} en ${dup.description} el ${parseLocalDate(dup.date).toLocaleDateString('es-ES')}. Puedes guardar igual si es otro gasto.`
+                  : `Possible duplicate: you already recorded $${Number(dup.amount).toFixed(2)} for ${dup.description} on ${parseLocalDate(dup.date).toLocaleDateString('en-US')}. You can still save it if it's a separate expense.`}
               </div>
             )
           })()}
-          <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-4">
-            <div className="col-span-2">
+          <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
               <label className="block text-sm font-medium mb-2">{t('transactions.description')}</label>
               <input
                 type="text"
@@ -344,8 +492,8 @@ export default function Transactions() {
               <div>
                 <label className="block text-sm font-medium mb-2">
                   {formData.payment_method === 'card_payment'
-                    ? (language === 'es' ? '¿A cuál tarjeta pagaste?' : 'Which card did you pay?')
-                    : (language === 'es' ? '¿Cuál tarjeta usaste?' : 'Which card did you use?')}
+                    ? (es ? '¿A cuál tarjeta pagaste?' : 'Which card did you pay?')
+                    : (es ? '¿Cuál tarjeta usaste?' : 'Which card did you use?')}
                 </label>
                 {cards.length > 0 ? (
                   <select
@@ -354,7 +502,7 @@ export default function Transactions() {
                     className="w-full border rounded px-3 py-2"
                     required
                   >
-                    <option value="">{language === 'es' ? 'Selecciona tu tarjeta' : 'Select your card'}</option>
+                    <option value="">{es ? 'Selecciona tu tarjeta' : 'Select your card'}</option>
                     {cards.map((c: any) => (
                       <option key={c.id} value={c.id}>
                         {c.name}{c.last_four ? ` •••• ${c.last_four}` : ''} — ${Number(c.balance || 0).toFixed(2)}
@@ -363,7 +511,7 @@ export default function Transactions() {
                   </select>
                 ) : (
                   <p className="text-sm text-slate-400">
-                    {language === 'es'
+                    {es
                       ? 'Aún no tienes tarjetas registradas. Agrégala en Tarjetas para llevar su saldo al día.'
                       : 'No cards registered yet. Add one in Cards to track its balance.'}
                   </p>
@@ -371,7 +519,7 @@ export default function Transactions() {
               </div>
             )}
 
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <label className="block text-sm font-medium mb-2">{t('transactions.notes')}</label>
               <textarea
                 value={formData.notes}
@@ -381,7 +529,7 @@ export default function Transactions() {
               />
             </div>
 
-            <div className="col-span-2 flex gap-4">
+            <div className="sm:col-span-2 flex gap-4">
               <button
                 type="submit"
                 className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700"
@@ -403,16 +551,16 @@ export default function Transactions() {
         </div>
       )}
 
-      <div className="bg-[#0e2140] rounded-lg shadow p-4 mb-8">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      {/* FILTROS */}
+      <div className="bg-[#0e2140] rounded-lg shadow p-4 mb-4">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           <input
             type="text"
             placeholder={t('transactions.search')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="border rounded px-3 py-2"
+            className="border rounded px-3 py-2 col-span-2 md:col-span-1"
           />
-
           <select
             value={filterType}
             onChange={(e) => setFilterType(e.target.value as any)}
@@ -422,7 +570,6 @@ export default function Transactions() {
             <option value="income">{t('transactions.income')}</option>
             <option value="expense">{t('transactions.expense')}</option>
           </select>
-
           <select
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
@@ -433,73 +580,94 @@ export default function Transactions() {
               <option key={cat} value={cat}>{translateCategory(cat)}</option>
             ))}
           </select>
-
           <input
             type="date"
             value={filterDateFrom}
             onChange={(e) => setFilterDateFrom(e.target.value)}
             className="border rounded px-3 py-2"
+            aria-label={es ? 'Desde' : 'From'}
           />
-
           <input
             type="date"
             value={filterDateTo}
             onChange={(e) => setFilterDateTo(e.target.value)}
             className="border rounded px-3 py-2"
+            aria-label={es ? 'Hasta' : 'To'}
           />
         </div>
       </div>
 
-      <div className="bg-[#0e2140] rounded-lg shadow overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-[#12294d] border-b">
-            <tr>
-              <th className="text-left py-3 px-4 font-medium">{t('transactions.description')}</th>
-              <th className="text-left py-3 px-4 font-medium">{t('transactions.category')}</th>
-              <th className="text-left py-3 px-4 font-medium">{t('transactions.merchant')}</th>
-              <th className="text-left py-3 px-4 font-medium">{t('transactions.paymentMethod')}</th>
-              <th className="text-right py-3 px-4 font-medium">{t('transactions.amount')}</th>
-              <th className="text-left py-3 px-4 font-medium">{t('transactions.date')}</th>
-              <th className="text-center py-3 px-4 font-medium">{t('transactions.actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredTransactions.length > 0 ? (
-              filteredTransactions.map((tx) => (
-                <tr key={tx.id} className="border-b hover:bg-[#0a1a33]">
-                  <td className="py-3 px-4">{tx.description}</td>
-                  <td className="py-3 px-4">{translateCategory(tx.category)}</td>
-                  <td className="py-3 px-4">{tx.merchant || '-'}</td>
-                  <td className="py-3 px-4"><span className="text-xs bg-cyan-300/15 text-blue-800 px-2 py-1 rounded">{translatePaymentMethod(tx.payment_method || 'other')}</span></td>
-                  <td className={`text-right py-3 px-4 font-semibold ${tx.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
-                    {tx.type === 'income' ? '+' : '-'}${tx.amount.toFixed(2)}
-                  </td>
-                  <td className="py-3 px-4 text-slate-400">{new Date(tx.date).toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US')}</td>
-                  <td className="py-3 px-4 text-center flex gap-2 justify-center">
-                    <button
-                      onClick={() => handleEdit(tx)}
-                      className="text-cyan-300 hover:text-blue-800"
-                    >
-                      <Edit2 size={18} />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(tx.id)}
-                      className="text-red-600 hover:text-red-800"
-                    >
-                      <Trash2 size={18} />
-                    </button>
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={7} className="py-8 text-center text-slate-400">
-                  {t('dashboard.noTransactions')}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      {/* Totales de la lista visible: etiquetados como según filtros, nunca como del mes */}
+      <p className="text-sm text-slate-400 mb-4 px-1">
+        {filtersActive
+          ? (es ? 'Según filtros: ' : 'Per filters: ')
+          : (es ? 'Historial completo: ' : 'Full history: ')}
+        <span className="text-slate-200">{filteredTransactions.length} {es ? 'movimientos' : 'movements'}</span>
+        {' · '}<span className="text-green-400">+{money(filteredIncome)}</span>
+        {' · '}<span className="text-red-400">−{money(filteredExpense)}</span>
+        {' · '}{es ? 'balance' : 'balance'}{' '}
+        <span className={filteredIncome - filteredExpense >= 0 ? 'text-cyan-300' : 'text-red-400'}>
+          {filteredIncome - filteredExpense < 0 ? '−' : ''}{money(filteredIncome - filteredExpense)}
+        </span>
+        {filtersActive && (
+          <button
+            onClick={() => { setSearchTerm(''); setFilterType('all'); setFilterCategory('all'); setFilterDateFrom(''); setFilterDateTo('') }}
+            className="ml-3 text-cyan-300 underline"
+          >
+            {es ? 'Limpiar filtros' : 'Clear filters'}
+          </button>
+        )}
+      </p>
+
+      {/* 3. LISTA AGRUPADA POR DÍA */}
+      <div className="bg-[#0e2140] rounded-xl shadow overflow-hidden">
+        {grouped.length > 0 ? grouped.map(group => (
+          <div key={group.key}>
+            <div className="flex justify-between items-center gap-3 px-4 py-2.5 bg-[#12294d] border-b border-white/5">
+              <h3 className="text-sm font-semibold text-slate-200 capitalize">{dayLabel(group.key)}</h3>
+              <span className={`text-sm font-semibold whitespace-nowrap ${group.net >= 0 ? 'text-green-400' : 'text-slate-300'}`}>
+                {group.net >= 0 ? '+' : '−'}{money(group.net)}
+              </span>
+            </div>
+            <ul className="divide-y divide-slate-700/60">
+              {group.items.map(tx => (
+                <li key={tx.id} className="flex items-center gap-3 px-4 py-3 hover:bg-[#0a1a33]">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-slate-100 truncate">{tx.description}</p>
+                    <p className="text-xs text-slate-400 truncate">
+                      {translateCategory(tx.category)}
+                      {tx.merchant ? ` · ${tx.merchant}` : ''}
+                      {' · '}{translatePaymentMethod(tx.payment_method || 'other')}
+                    </p>
+                  </div>
+                  <span className={`font-semibold whitespace-nowrap ${tx.type === 'income' ? 'text-green-400' : 'text-white'}`}>
+                    {tx.type === 'income' ? '+' : '−'}{money(Number(tx.amount) || 0)}
+                  </span>
+                  <button
+                    onClick={() => handleEdit(tx)}
+                    className="text-cyan-300 hover:text-cyan-100 p-1.5 shrink-0"
+                    aria-label={es ? 'Editar' : 'Edit'}
+                  >
+                    <Edit2 size={17} />
+                  </button>
+                  <button
+                    onClick={() => handleDelete(tx.id)}
+                    className="text-red-400 hover:text-red-300 p-1.5 shrink-0"
+                    aria-label={es ? 'Eliminar' : 'Delete'}
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )) : (
+          <p className="py-10 text-center text-slate-400 px-4">
+            {transactions.length === 0
+              ? (es ? 'Aún no tienes transacciones. Registra la primera con «+ Nueva Transacción».' : 'No transactions yet. Log your first one with “+ New Transaction”.')
+              : (es ? 'Ningún movimiento coincide con esos filtros.' : 'No movements match those filters.')}
+          </p>
+        )}
       </div>
     </div>
   )
