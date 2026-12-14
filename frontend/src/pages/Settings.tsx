@@ -1,18 +1,55 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import apiClient from '../services/apiClient'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import LanguageToggle from '../components/LanguageToggle'
 import { usePlan } from '../lib/plan'
+import { supabase } from '../lib/supabase'
+import {
+  DEFAULT_TIMEZONE, allTimezones, detectTimezone, getEffectiveTimezone,
+  isValidTimezone, setLocalTimezone,
+} from '../lib/timezone'
 
 export default function Settings() {
-  const { user, logout } = useAuthStore()
+  const { user, logout, setTimezone } = useAuthStore()
   const { t, language } = useLanguage()
   const plan = usePlan()
   const es = language === 'es'
   const [promoCode, setPromoCode] = useState('')
   const [promoMsg, setPromoMsg] = useState('')
   const [promoBusy, setPromoBusy] = useState(false)
+  // Zona horaria por cliente: propuesta automática del dispositivo,
+  // el cliente confirma o cambia. Sin guardar: America/New_York.
+  const detectedTz = detectTimezone()
+  const savedTz = isValidTimezone(user?.timezone) ? user!.timezone! : null
+  const [tzChoice, setTzChoice] = useState(savedTz || detectedTz)
+  const [tzMsg, setTzMsg] = useState('')
+  const [tzBusy, setTzBusy] = useState(false)
+  useEffect(() => { if (savedTz) setTzChoice(savedTz) }, [savedTz])
+
+  const saveTimezone = async () => {
+    if (!isValidTimezone(tzChoice)) return
+    setTzBusy(true)
+    setTzMsg('')
+    // Local primero: la app usa la zona ya, aunque la columna aún no
+    // exista en la base (migración pendiente).
+    setLocalTimezone(tzChoice)
+    setTimezone(tzChoice)
+    let persisted = false
+    if (user?.id) {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ timezone: tzChoice })
+        .eq('id', user.id)
+      persisted = !error
+    }
+    setTzMsg(persisted
+      ? (es ? `Zona guardada: ${tzChoice}. Tus fechas y vencimientos usan esta zona.`
+            : `Timezone saved: ${tzChoice}. Your dates and due dates use this zone.`)
+      : (es ? `Zona aplicada en este dispositivo: ${tzChoice}. Se guardará en tu cuenta al activarse en el servidor.`
+            : `Timezone applied on this device: ${tzChoice}. It will save to your account once enabled on the server.`))
+    setTzBusy(false)
+  }
 
   const redeem = async () => {
     if (!promoCode.trim()) return
@@ -168,6 +205,35 @@ export default function Settings() {
               : 'Launch price to be announced. Meanwhile, the Free plan is yours with no card required.'}
           </p>
         )}
+      </div>
+
+      <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-6">
+        <h2 className="text-xl font-bold mb-2 text-white">{es ? 'Zona horaria' : 'Timezone'}</h2>
+        <p className="text-slate-300 text-sm mb-4">
+          {es
+            ? `Tus fechas, vencimientos y límites diarios usan esta zona. Detectamos ${detectedTz} en tu dispositivo${savedTz ? '' : `; mientras no guardes otra, se usa ${DEFAULT_TIMEZONE}`}.`
+            : `Your dates, due dates and daily limits use this zone. We detected ${detectedTz} on your device${savedTz ? '' : `; until you save another, ${DEFAULT_TIMEZONE} is used`}.`}
+        </p>
+        <div className="flex gap-2 flex-wrap">
+          <select
+            value={tzChoice}
+            onChange={(e) => setTzChoice(e.target.value)}
+            className="flex-1 min-w-[220px] bg-[#081426] text-white rounded-lg px-3 py-2"
+            aria-label={es ? 'Zona horaria' : 'Timezone'}
+          >
+            {allTimezones().map((tz) => (
+              <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>
+            ))}
+          </select>
+          <button
+            disabled={tzBusy || tzChoice === getEffectiveTimezone()}
+            onClick={saveTimezone}
+            className="bg-cyan-300 text-[#081426] font-bold px-4 py-2 rounded-lg hover:bg-cyan-200 disabled:opacity-50"
+          >
+            {es ? 'Guardar' : 'Save'}
+          </button>
+        </div>
+        {tzMsg && <p className="mt-2 text-sm text-cyan-200">{tzMsg}</p>}
       </div>
 
       <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-6">

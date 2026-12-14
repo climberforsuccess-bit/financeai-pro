@@ -8,6 +8,8 @@
 // fechas reales. El estimado NO se guarda en la base: se deriva al
 // mostrar, marcado como estimado. Si el usuario escribe el corte real,
 // deja de ser estimado.
+import { todayInTimezone } from './timezone'
+
 export interface DueInfo {
   date: Date
   daysLeft: number // negativo = venció hace esos días
@@ -33,7 +35,7 @@ function daysBetween(from: Date, to: Date): number {
   return Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / 86400000)
 }
 
-export function cardDueInfo(dueDay: number, today = new Date()): DueInfo {
+export function cardDueInfo(dueDay: number, today = todayInTimezone()): DueInfo {
   const t = startOfDay(today)
   const thisMonth = clampedDate(t.getFullYear(), t.getMonth(), dueDay)
   const diff = daysBetween(t, thisMonth)
@@ -50,7 +52,7 @@ export function cardDueInfo(dueDay: number, today = new Date()): DueInfo {
 // no pasó, para manejar cambio de mes/año y febrero.
 export function cardStatementInfo(
   card: { due_day?: number | null; statement_day?: number | null },
-  today = new Date(),
+  today = todayInTimezone(),
 ): StatementInfo | null {
   const t = startOfDay(today)
   if (card.statement_day) {
@@ -75,7 +77,7 @@ export function cardStatementInfo(
 
 export function upcomingDues<T extends { balance: number; due_day?: number | null; statement_day?: number | null; card_type?: string }>(
   cards: T[],
-  today = new Date(),
+  today = todayInTimezone(),
 ): { card: T; due: DueInfo; statement: StatementInfo | null }[] {
   return cards
     .filter((c) => (c.card_type || 'credit') === 'credit' && Number(c.balance) > 0 && c.due_day)

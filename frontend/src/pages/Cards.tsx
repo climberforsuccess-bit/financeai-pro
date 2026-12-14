@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { dateKeyInTimezone } from '../lib/timezone'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import CardModal from '../components/CardModal'
@@ -186,7 +187,7 @@ export default function Cards() {
       await apiClient.post('/api/transactions', {
         amount, category: 'debt',
         description: language === 'es' ? `Pago ${payCard.name}` : `Payment ${payCard.name}`,
-        date: new Date().toISOString().slice(0, 10), type: 'expense',
+        date: dateKeyInTimezone(), type: 'expense',
         payment_method: 'card_payment', card_id: payCard.id,
       })
       setPayCard(null); setPayAmount(''); await loadCards()

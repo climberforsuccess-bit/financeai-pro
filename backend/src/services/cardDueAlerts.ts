@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase.js'
+import { DEFAULT_TIMEZONE, getUserTimezones, todayInTimezone } from './timezone.js'
 
 // Avisos de vencimiento de tarjeta: correo bilingüe 3 días antes y el
 // mismo día si no se envió. Una vez por tarjeta por ciclo (reclamo
@@ -18,13 +19,9 @@ export function nextDueDate(dueDay: number, today: Date): { date: Date; daysLeft
   return { date: due, daysLeft: Math.round((due.getTime() - t) / 86400000) }
 }
 
-/** Hoy en America/New_York como fecha UTC-medianoche para comparar días. */
+/** Hoy en la zona del cliente como fecha UTC-medianoche (defecto ET). */
 export function todayET(now = new Date()): Date {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(now)
-  const [y, m, d] = parts.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d))
+  return todayInTimezone(DEFAULT_TIMEZONE, now)
 }
 
 const money = (n: number) => `$${Number(n || 0).toFixed(2)}`
@@ -60,10 +57,13 @@ export async function processCardDueAlerts() {
     .not('due_day', 'is', null)
   if (error || !cards?.length) return { configured: true, sent: 0 } // columnas ausentes: no romper
 
-  const today = todayET()
+  const timezones = await getUserTimezones(cards.map((c: any) => c.profile_id))
   const due = cards
     .filter((c: any) => (c.card_type || 'credit') === 'credit')
-    .map((card: any) => ({ card, ...nextDueDate(Number(card.due_day), today) }))
+    .map((card: any) => ({
+      card,
+      ...nextDueDate(Number(card.due_day), todayInTimezone(timezones.get(card.profile_id) || DEFAULT_TIMEZONE)),
+    }))
     .filter((x) => x.daysLeft === 3 || x.daysLeft === 0)
   if (!due.length) return { configured: true, sent: 0 }
 

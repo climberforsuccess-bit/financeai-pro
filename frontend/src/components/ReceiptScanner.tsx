@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Camera, X } from 'lucide-react'
 import apiClient from '../services/apiClient'
 import { useLanguage } from '../context/LanguageContext'
+import { dateKeyInTimezone } from '../lib/timezone'
 
 // Engine 5: escáner de recibos. Foto -> extracción IA -> confirmación
 // editable -> transacción. Ningún campo se guarda sin que el usuario lo vea.
@@ -25,7 +26,7 @@ export default function ReceiptScanner() {
     merchant: '',
     description: '',
     amount: '',
-    date: new Date().toISOString().split('T')[0],
+    date: dateKeyInTimezone(),
     category: 'other',
     payment_method: 'credit_card',
     card_id: '',
@@ -34,7 +35,7 @@ export default function ReceiptScanner() {
 
   const reset = () => {
     setPreview(null); setImageData(null); setError(null); setLimitReached(false); setDone(false); setScanned(false)
-    setForm({ merchant: '', description: '', amount: '', date: new Date().toISOString().split('T')[0], category: 'other', payment_method: 'credit_card', card_id: '' })
+    setForm({ merchant: '', description: '', amount: '', date: dateKeyInTimezone(), category: 'other', payment_method: 'credit_card', card_id: '' })
   }
 
   const openModal = () => {

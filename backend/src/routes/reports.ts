@@ -2,6 +2,7 @@ import { Router, Response } from 'express'
 import { AuthRequest } from '../middleware/auth.js'
 import { getSupabase } from '../utils/supabase.js'
 import { v4 as uuidv4 } from 'uuid'
+import { dateKeyInTimezone, getUserTimezone } from '../services/timezone.js'
 
 const router = Router()
 
@@ -58,13 +59,12 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
 
     const { report_type = 'monthly' } = req.body
 
-    // Calculate period dates
-    const today = new Date()
-    const periodStart = new Date(today.getFullYear(), today.getMonth(), 1)
-    const periodEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0)
-
-    const periodStartStr = periodStart.toISOString().split('T')[0]
-    const periodEndStr = periodEnd.toISOString().split('T')[0]
+    // Periodo = mes actual en la zona del cliente (no la del servidor)
+    const tz = await getUserTimezone(profileId)
+    const [ty, tm] = dateKeyInTimezone(new Date(), tz).split('-').map(Number)
+    const periodStartStr = `${ty}-${String(tm).padStart(2, '0')}-01`
+    const lastDay = new Date(Date.UTC(ty, tm, 0)).getUTCDate()
+    const periodEndStr = `${ty}-${String(tm).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
 
     console.log(`📅 Period: ${periodStartStr} to ${periodEndStr}`)
 
@@ -151,14 +151,17 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
     if (saveError) throw saveError
 
     // Mes anterior real para comparación
-    const prevStart = new Date(today.getFullYear(), today.getMonth() - 1, 1)
-    const prevEnd = new Date(today.getFullYear(), today.getMonth(), 0)
+    const prev = new Date(Date.UTC(ty, tm - 2, 1))
+    const py = prev.getUTCFullYear(), pm = prev.getUTCMonth() + 1
+    const prevLast = new Date(Date.UTC(py, pm, 0)).getUTCDate()
+    const prevStartStr = `${py}-${String(pm).padStart(2, '0')}-01`
+    const prevEndStr = `${py}-${String(pm).padStart(2, '0')}-${String(prevLast).padStart(2, '0')}`
     const { data: prevTx } = await supabase
       .from('transactions')
       .select('*')
       .eq('profile_id', profileId)
-      .gte('date', prevStart.toISOString().split('T')[0])
-      .lte('date', prevEnd.toISOString().split('T')[0])
+      .gte('date', prevStartStr)
+      .lte('date', prevEndStr)
     const previousTotalExpenses = (prevTx || [])
       .filter((t: any) => t.type === 'expense')
       .reduce((sum: number, t: any) => sum + (t.amount || 0), 0)
@@ -186,7 +189,7 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
       }
       if (months < 600) {
         payoffMonths = months
-        const d = new Date(today.getFullYear(), today.getMonth() + months, 1)
+        const d = new Date(Date.UTC(ty, tm - 1 + months, 1))
         debtFreeDate = d.toISOString().split('T')[0]
       }
     }

@@ -17,6 +17,7 @@ export interface User {
   full_name: string
   currency: string
   country: string
+  timezone?: string | null
 }
 
 export interface Session {
@@ -37,11 +38,14 @@ interface AuthState {
   login: (email: string, password: string) => Promise<void>
   signup: (email: string, password: string, fullName: string) => Promise<{ needsConfirmation?: boolean } | void>
   logout: () => Promise<void>
+  setTimezone: (tz: string) => void
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
+      setTimezone: (tz: string) =>
+        set((state) => ({ user: state.user ? { ...state.user, timezone: tz } : state.user })),
       user: null,
       session: null,
       loading: true,

@@ -1,6 +1,7 @@
 import { Router, Response } from 'express'
 import { supabase } from '../lib/supabase.js'
 import { AuthRequest } from '../middleware/auth.js'
+import { DEFAULT_TIMEZONE, dateKeyInTimezone, getUserTimezones } from '../services/timezone.js'
 
 const router = Router()
 
@@ -34,23 +35,34 @@ function advance(date: Date, cycle: string, anchorDay: number) {
 // Procesa suscripciones vencidas; sin profileId procesa TODOS los usuarios
 // (cron en la nube). Misma lógica atómica para lazy y cron, sin duplicar.
 export async function processDueSubscriptions(profileId?: string): Promise<number> {
-    const todayStr = new Date().toISOString().split('T')[0]
-    const today = parseDate(todayStr)
-
+    // «Hoy» es el del cliente (profiles.timezone): una suscripción vence
+    // en su fecha local, no en UTC. Sin zona guardada, America/New_York.
     let query = supabase
       .from('subscriptions')
       .select('*')
       .eq('status', 'active')
       .eq('auto_charge', true)
       .not('card_id', 'is', null)
-      .lte('next_billing_date', todayStr)
     if (profileId) query = query.eq('profile_id', profileId)
-    const { data: subs, error } = await query
+    const { data: allSubs, error } = await query
     if (error) throw error
+    const timezones = await getUserTimezones((allSubs || []).map((s: any) => s.profile_id))
+    const todayByProfile = new Map<string, string>()
+    const todayStrFor = (pid: string) => {
+      if (!todayByProfile.has(pid)) {
+        todayByProfile.set(pid, dateKeyInTimezone(new Date(), timezones.get(pid) || DEFAULT_TIMEZONE))
+      }
+      return todayByProfile.get(pid)!
+    }
+    const subs = (allSubs || []).filter(
+      (s: any) => String(s.next_billing_date).slice(0, 10) <= todayStrFor(s.profile_id),
+    )
 
     let processed = 0
-    for (const sub of subs || []) {
+    for (const sub of subs) {
       const profileId = sub.profile_id
+      const todayStr = todayStrFor(profileId)
+      const today = parseDate(todayStr)
       const anchorDay = parseDate(sub.next_billing_date).getUTCDate()
       const chargeDates: string[] = []
       let next = parseDate(sub.next_billing_date)
