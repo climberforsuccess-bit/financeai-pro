@@ -289,6 +289,15 @@ export default function Debts() {
   const monthlyInterest = allDebts.reduce(
     (sum, d) => sum + (Number(d.current_balance) || 0) * (Number(d.interest_rate) || 0) / 1200, 0)
   const missingMinimums = allDebts.filter(d => Number(d.current_balance) > 0 && !(Number(d.minimum_payment) > 0))
+  // Pago mínimo mensual total: el piso del mes antes de hablar de método.
+  // Solo saldos > 0; hipoteca/carro entran si están como deuda manual.
+  const activeAllDebts = allDebts.filter(d => Number(d.current_balance) > 0)
+  const cardsMinimums = activeAllDebts.filter((d: any) => d.isCard)
+    .reduce((sum, d) => sum + (Number(d.minimum_payment) || 0), 0)
+  const otherMinimums = activeAllDebts.filter((d: any) => !d.isCard)
+    .reduce((sum, d) => sum + (Number(d.minimum_payment) || 0), 0)
+  const debtDisplayName = (d: any) => d.card_name || d.name
+  const missingMinimumNames = missingMinimums.map(debtDisplayName).join(', ')
   // Orden de ataque: avalancha, mayor APR primero (empate: mayor interés $/mes).
   const attackOrder = [...allDebts]
     .filter(d => Number(d.current_balance) > 0)
@@ -386,19 +395,54 @@ export default function Debts() {
         </div>
       </div>
 
-      {/* INTERÉS TOTAL AL MES: el enemigo con cifra */}
-      <div className="rounded-2xl p-6 sm:p-8 mb-6 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-red-400/30">
-        <p className="text-slate-300 text-sm">{es ? 'Interés que pagas cada mes' : 'Interest you pay every month'}</p>
-        <p className="text-4xl sm:text-5xl font-extrabold text-red-400">{money(monthlyInterest)}<span className="text-xl text-slate-400">/{es ? 'mes' : 'mo'}</span></p>
-        <p className="text-slate-300 mt-2">
-          {totalDebt > 0
-            ? (es ? `Esto te come cada mes sobre ${money(totalDebt)} de deuda en ${activeDebts} deuda(s). Cada pago a la de mayor APR lo baja.`
-                  : `This eats you every month on ${money(totalDebt)} of debt across ${activeDebts} debt(s). Every payment to the highest APR lowers it.`)
-            : (es ? 'Sin deudas activas: cero interés comiéndote. Ese es el destino.' : 'No active debts: zero interest eating you. That is the destination.')}
-        </p>
-        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-300">
-          <span>{es ? 'Mínimos totales' : 'Total minimums'}: <b className="text-orange-300">{money(totalMinimums)}/{es ? 'mes' : 'mo'}</b></span>
-          <span>{es ? 'Deuda total' : 'Total debt'}: <b className="text-white">{money(totalDebt)}</b></span>
+      {/* PISO DEL MES + INTERÉS: antes de hablar de método */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div className="rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-orange-300/40">
+          <p className="text-slate-300 text-sm">{es ? 'Tu pago mínimo mensual total' : 'Your total monthly minimum payment'}</p>
+          <p className="text-4xl sm:text-5xl font-extrabold text-orange-300">
+            {missingMinimums.length > 0 && activeAllDebts.length > 0 && (
+              <span className="block text-base sm:text-lg font-semibold text-amber-300">{es ? 'Al menos' : 'At least'}</span>
+            )}
+            {money(totalMinimums)}<span className="text-xl text-slate-400">/{es ? 'mes' : 'mo'}</span>
+          </p>
+          {activeAllDebts.length > 0 ? (
+            <>
+              <p className="text-slate-300 mt-2">
+                {es ? 'Este es tu piso mensual. Todo lo que pagues por encima de eso es tu ataque.'
+                    : 'This is your monthly floor. Everything you pay above it is your attack.'}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-300">
+                <span>{es ? 'Tarjetas' : 'Cards'}: <b className="text-white">{money(cardsMinimums)}</b></span>
+                <span>{es ? 'Otras deudas' : 'Other debts'}: <b className="text-white">{money(otherMinimums)}</b></span>
+              </div>
+              {missingMinimums.length > 0 && (
+                <p className="mt-3 text-sm text-amber-300">
+                  {es ? `Total incompleto: falta el pago mínimo de ${missingMinimumNames}. Añádelo y esta cifra será exacta.`
+                      : `Incomplete total: the minimum payment is missing for ${missingMinimumNames}. Add it and this figure will be exact.`}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-slate-300 mt-2">
+              {es ? 'Sin deudas ni tarjetas con saldo: tu piso mensual de deuda es cero.'
+                  : 'No debts or card balances: your monthly debt floor is zero.'}
+            </p>
+          )}
+        </div>
+
+        {/* INTERÉS TOTAL AL MES: el enemigo con cifra */}
+        <div className="rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-red-400/30">
+          <p className="text-slate-300 text-sm">{es ? 'Interés que pagas cada mes' : 'Interest you pay every month'}</p>
+          <p className="text-4xl sm:text-5xl font-extrabold text-red-400">{money(monthlyInterest)}<span className="text-xl text-slate-400">/{es ? 'mes' : 'mo'}</span></p>
+          <p className="text-slate-300 mt-2">
+            {totalDebt > 0
+              ? (es ? `Esto te come cada mes sobre ${money(totalDebt)} de deuda en ${activeDebts} deuda(s). Cada pago a la de mayor APR lo baja.`
+                    : `This eats you every month on ${money(totalDebt)} of debt across ${activeDebts} debt(s). Every payment to the highest APR lowers it.`)
+              : (es ? 'Sin deudas activas: cero interés comiéndote. Ese es el destino.' : 'No active debts: zero interest eating you. That is the destination.')}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-300">
+            <span>{es ? 'Deuda total' : 'Total debt'}: <b className="text-white">{money(totalDebt)}</b></span>
+          </div>
         </div>
       </div>
 
@@ -414,8 +458,8 @@ export default function Debts() {
           </div>
           {missingMinimums.length > 0 && (
             <p className="mt-3 text-sm text-amber-300">
-              {es ? `Ojo: falta el pago mínimo de ${missingMinimums.map(d => d.name).join(', ')}; la simulación lo trata como $0. Añádelo y la fecha será real.`
-                  : `Heads up: minimum payment missing for ${missingMinimums.map(d => d.name).join(', ')}; the simulation treats it as $0. Add it and the date will be real.`}
+              {es ? `Ojo: falta el pago mínimo de ${missingMinimumNames}; la simulación lo trata como $0. Añádelo y la fecha será real.`
+                  : `Heads up: minimum payment missing for ${missingMinimumNames}; the simulation treats it as $0. Add it and the date will be real.`}
             </p>
           )}
           {extraPlan && (extraFinishes ? (
@@ -695,8 +739,8 @@ export default function Debts() {
         <p className="text-sm text-slate-400 mb-4">
           {es ? 'Avalancha: mayor APR primero, es el orden que menos interés paga.' : 'Avalanche: highest APR first, the order that pays the least interest.'}
           {missingMinimums.length > 0 && (es
-            ? ` Sin fecha de muerte hasta que añadas el mínimo de ${missingMinimums.map(d => d.name).join(', ')}.`
-            : ` No payoff dates until you add the minimum for ${missingMinimums.map(d => d.name).join(', ')}.`)}
+            ? ` Sin fecha de muerte hasta que añadas el mínimo de ${missingMinimumNames}.`
+            : ` No payoff dates until you add the minimum for ${missingMinimumNames}.`)}
         </p>
         {attackOrder.length > 0 ? (
           <ol className="space-y-3">

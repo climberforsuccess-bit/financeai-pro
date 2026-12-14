@@ -37,10 +37,10 @@ export default function Dashboard() {
           dash.allCards = cardsRes.data.data || []
           dash.allDebts = debtsRes.data.data || []
           const now = new Date()
+          const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
           dash.monthIncome = (txRes.data.data || [])
             .filter((tx: any) => tx.type === 'income' && tx.date &&
-              new Date(tx.date).getFullYear() === now.getFullYear() &&
-              new Date(tx.date).getMonth() === now.getMonth())
+              String(tx.date).slice(0, 7) === monthKey)
             .reduce((sum: number, tx: any) => sum + (Number(tx.amount) || 0), 0)
         } catch { dash.allDebts = []; dash.allCards = []; dash.monthIncome = 0 }
         setData(dash)
@@ -61,15 +61,16 @@ export default function Dashboard() {
 
   // Deuda total real: deudas manuales + saldos de tarjetas de crédito.
   const items = [
-    ...debts.filter(d => (Number(d.current_balance) || 0) > 0).map(d => ({
+    // Deudas ligadas a una tarjeta ya cuentan como tarjeta: no duplicar.
+    ...debts.filter(d => !d.card_id && (Number(d.current_balance) || 0) > 0).map(d => ({
       name: d.name, balance: Number(d.current_balance) || 0,
       apr: Number(d.interest_rate) || 0, minimum: Number(d.minimum_payment) || 0,
-      initial: Number(d.total_amount) || 0, to: '/debts',
+      initial: Number(d.total_amount) || 0, to: '/debts', isCard: false,
     })),
     ...cards.filter(c => (Number(c.balance) || 0) > 0).map(c => ({
       name: c.name, balance: Number(c.balance) || 0,
       apr: Number(c.apr) || 0, minimum: Number(c.minimum_payment) || 0,
-      initial: Number(c.initial_balance) || 0, to: '/cards',
+      initial: Number(c.initial_balance) || 0, to: '/cards', isCard: true,
     })),
   ]
   const totalDebt = items.reduce((s, i) => s + i.balance, 0)
@@ -108,6 +109,8 @@ export default function Dashboard() {
   })
   const subsTotal = subsDue.reduce((s: number, x: any) => s + (Number(x.my_share ?? x.amount) || 0), 0)
   const minimums = items.reduce((s, i) => s + i.minimum, 0)
+  const cardsMinimums = items.filter(i => i.isCard).reduce((s, i) => s + i.minimum, 0)
+  const otherMinimums = items.filter(i => !i.isCard).reduce((s, i) => s + i.minimum, 0)
   const committed = subsTotal + minimums
   const income = Number(data.monthIncome) || 0
   const freeFlow = income - committed
@@ -205,6 +208,24 @@ export default function Dashboard() {
                   : <>Committed outflows in 30 days: <b>{money(committed)}</b> (minimums {money(minimums)} + subscriptions {money(subsTotal)}). Log this month's income to see your free flow.</>}
             </p>
           )}
+          {items.length > 0 && (
+            <div className="mt-4 rounded-lg bg-[#0a1a33] border border-orange-300/25 px-3 py-2.5">
+              <p className="text-sm text-slate-200">
+                {es ? <>Tu pago mínimo mensual total{missingMinimums.length > 0 ? ' (al menos)' : ''}: <b className="text-orange-300">{money(minimums)}/mes</b></>
+                    : <>Your total monthly minimum payment{missingMinimums.length > 0 ? ' (at least)' : ''}: <b className="text-orange-300">{money(minimums)}/mo</b></>}
+              </p>
+              <p className="text-xs text-slate-400 mt-1">
+                {es ? `Tarjetas ${money(cardsMinimums)} + otras deudas ${money(otherMinimums)}. Todo lo que pagues por encima de eso es tu ataque.`
+                    : `Cards ${money(cardsMinimums)} + other debts ${money(otherMinimums)}. Everything you pay above it is your attack.`}
+              </p>
+              {missingMinimums.length > 0 && (
+                <p className="text-xs text-amber-300 mt-1">
+                  {es ? `Total incompleto: falta el mínimo de ${missingMinimums.map(i => i.name).join(', ')}.`
+                      : `Incomplete total: minimum missing for ${missingMinimums.map(i => i.name).join(', ')}.`}
+                </p>
+              )}
+            </div>
+          )}
           <p className="text-slate-500 text-xs mt-3">
             {es ? 'Fórmula: ingresos registrados este mes − (mínimos + suscripciones con cobro en 30 días, tu parte si es compartida).'
                 : 'Formula: income logged this month − (minimums + subscriptions billing within 30 days, your share if shared).'}
@@ -240,7 +261,7 @@ export default function Dashboard() {
             {lastTransactions.slice(0, 5).map((tx: any) => (
               <li key={tx.id} className="py-2.5 flex justify-between gap-3 text-sm">
                 <span className="text-slate-100 truncate">{tx.description}
-                  <span className="text-slate-500 text-xs ml-2">{new Date(tx.date).toLocaleDateString(es ? 'es-US' : 'en-US')}</span>
+                  <span className="text-slate-500 text-xs ml-2">{new Date(String(tx.date).slice(0, 10) + 'T00:00:00').toLocaleDateString(es ? 'es-US' : 'en-US')}</span>
                 </span>
                 <span className={`font-semibold whitespace-nowrap ${tx.type === 'income' ? 'text-green-400' : 'text-white'}`}>
                   {tx.type === 'income' ? '+' : '−'}{money(Number(tx.amount) || 0)}
