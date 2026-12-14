@@ -1,129 +1,319 @@
 import { Link } from 'react-router-dom'
+import { useLanguage } from '../context/LanguageContext'
 
-// Landing reescrita 12-dic-2026 a partir de la antigua:
-// misma paleta (marino / cian / naranja), servicios reales de la app actual,
-// sin cifras inventadas ni urgencia falsa.
-const services = [
-  {
-    title: 'Plan de salida de deuda',
-    text: 'Avalancha o bola de nieve con tus cifras reales: cuánto interés pagas al mes y qué deuda atacar primero.',
+// Landing rediseñada 14-dic-2026: español primero, lo real que la app hace hoy,
+// maqueta con datos de ejemplo marcados, sin cifras de usuarios inventadas,
+// sin testimonios falsos y sin precio inventado (beta gratis, precio por anunciar).
+
+const copy = {
+  es: {
+    login: 'Iniciar sesión',
+    start: 'Empezar gratis',
+    badge: 'Beta cerrada — buscamos 10 probadores',
+    heroTitleA: 'Sal de deudas con un plan, ',
+    heroTitleB: 'en tu idioma',
+    heroSub:
+      'Registra tus tarjetas y deudas, y la app te dice qué pagar primero, cuándo vences y en qué fecha quedas libre de deudas. Sin conectar tu banco. La IA explica con tus números; nunca inventa una cifra.',
+    heroCta: 'Quiero ser probador',
+    heroNote: 'Gratis durante la beta. Sin tarjeta para registrarte.',
+    example: 'Datos de ejemplo',
+    mockFree: 'Libre de deudas el',
+    mockDate: 'marzo 2028',
+    mockMonths: 'faltan 27 meses pagando tus mínimos',
+    mockCard: 'Tarjeta Ejemplo',
+    mockDue: 'Vence en 6 días · mínimo $52',
+    mockAttack: '🎯 Ataca esta primero',
+    mockAsk: 'Preguntar IA',
+    valueTitleA: 'Lo que la app ',
+    valueTitleB: 'sí hace hoy',
+    services: [
+      {
+        icon: '📸',
+        title: 'Escáner de recibos',
+        text: 'Foto al recibo y el gasto queda registrado en unos 10 segundos. Si el monto no se lee, te lo pregunta: no lo inventa.',
+      },
+      {
+        icon: '🤖',
+        title: 'IA en cada sección',
+        text: 'En Tarjetas pregúntale cuál tiene menor interés o cuál te conviene para una compra. Responde con tus datos reales.',
+      },
+      {
+        icon: '⏰',
+        title: 'Vencimientos que avisan',
+        text: 'Calendario de vencimientos y corte estimado de cada tarjeta, con aviso antes de la fecha para que no pagues cargos por pago tarde.',
+      },
+      {
+        icon: '🎯',
+        title: 'Orden de ataque',
+        text: 'Tus deudas numeradas por avalancha, tu pago mínimo mensual total y un deslizador: ¿y si pago extra? Tú decides qué hacer con cada mínimo liberado.',
+      },
+      {
+        icon: '💡',
+        title: 'Suscripciones que sugieren ahorrar',
+        text: 'Total mensual y anual, próximos cobros y sugerencias honestas: plan anual, compartir, pausar o una alternativa gratis según lo que ves.',
+      },
+      {
+        icon: '🛟',
+        title: 'Metas y fondo de emergencia',
+        text: 'Fondo sugerido de 1, 3, 6 o 12 meses calculado con tu piso mensual real. Nada se crea sin tu sí.',
+      },
+    ],
+    howTitle: 'Cómo funciona',
+    steps: [
+      { n: '1', title: 'Registra lo tuyo', text: 'Tus tarjetas con su vencimiento y tus deudas. Sin conectar el banco y sin dar tu Seguro Social.' },
+      { n: '2', title: 'Ve tu plan', text: 'Orden de ataque, pago mínimo total y tu fecha libre de deudas, calculados con tus cifras.' },
+      { n: '3', title: 'Avanza cada quincena', text: 'Escanea recibos, registra pagos y mira la fecha acercarse. La app te avisa antes de cada vencimiento.' },
+    ],
+    plansTitle: 'Planes honestos',
+    freeName: 'Gratis',
+    freePrice: '$0',
+    freeItems: ['Registro completo: tarjetas, deudas, metas y suscripciones', 'Escáner de recibos: 2 al día, 20 al mes', '1 insight de IA al día', 'Exportar tus datos, siempre'],
+    proName: 'Pro',
+    proPrice: 'Precio de lanzamiento por anunciar',
+    proItems: ['Escáner 10 al día, sin tope mensual', 'Chat IA en cada sección, 10 al día', 'Avisos anticipados de vencimiento', 'Reportes PDF y comparaciones'],
+    betaNote: 'Durante la beta cerrada, los 10 probadores usan todo gratis y nos dicen qué funciona y qué no.',
+    faqTitle: 'Preguntas directas',
+    faqs: [
+      { q: '¿Conecta mi banco?', a: 'No. Tú registras tus tarjetas y deudas; la app nunca entra a tu banco ni pide tus claves bancarias.' },
+      { q: '¿Guarda o mueve mi dinero?', a: 'Nunca. FinanceAI Pro solo lleva tus registros y tus cálculos. Tu dinero se queda donde está.' },
+      { q: '¿En qué idioma está?', a: 'En español e inglés, con selector en la app y zona horaria según tu ciudad.' },
+      { q: '¿La IA puede inventar números?', a: 'Las cuentas las hace un motor determinista con tus datos y una validación rechaza cifras que no salgan de ahí. La IA solo explica.' },
+    ],
+    finalCta: 'Empieza gratis en la beta',
+    footer: 'FinanceAI Pro by Climberforsuccess — Hecho para la comunidad latina en EE.UU.',
+    privacy: 'Política de Privacidad',
+    terms: 'Términos de Servicio',
   },
-  {
-    title: 'Action Center por impacto',
-    text: 'Acciones ordenadas por dólares al mes, no por corazonadas. La primera acción es la que más dinero te ahorra.',
+  en: {
+    login: 'Log in',
+    start: 'Start free',
+    badge: 'Closed beta — looking for 10 testers',
+    heroTitleA: 'Get out of debt with a plan, ',
+    heroTitleB: 'in your language',
+    heroSub:
+      'Log your cards and debts, and the app tells you what to pay first, when each payment is due, and the date you become debt-free. No bank connection. AI explains using your numbers; it never invents a figure.',
+    heroCta: 'I want to be a tester',
+    heroNote: 'Free during the beta. No card required to sign up.',
+    example: 'Sample data',
+    mockFree: 'Debt-free on',
+    mockDate: 'March 2028',
+    mockMonths: '27 months to go paying your minimums',
+    mockCard: 'Sample Card',
+    mockDue: 'Due in 6 days · minimum $52',
+    mockAttack: '🎯 Attack this one first',
+    mockAsk: 'Ask AI',
+    valueTitleA: 'What the app ',
+    valueTitleB: 'actually does today',
+    services: [
+      {
+        icon: '📸',
+        title: 'Receipt scanner',
+        text: 'Snap a photo of the receipt and the expense is logged in about 10 seconds. If the amount is unreadable, it asks you: it never invents it.',
+      },
+      {
+        icon: '🤖',
+        title: 'AI in every section',
+        text: 'In Cards, ask which one has the lowest interest or which to use for a purchase. It answers with your real data.',
+      },
+      {
+        icon: '⏰',
+        title: 'Due dates that warn you',
+        text: 'A due-date calendar and estimated statement closing day for each card, with a heads-up before the date so you avoid late fees.',
+      },
+      {
+        icon: '🎯',
+        title: 'Attack order',
+        text: 'Your debts numbered by avalanche, your total monthly minimum, and a slider: what if I pay extra? You decide what to do with each freed minimum.',
+      },
+      {
+        icon: '💡',
+        title: 'Subscriptions that suggest savings',
+        text: 'Monthly and yearly totals, upcoming charges, and honest suggestions: annual plan, sharing, pausing, or a free alternative based on what you watch.',
+      },
+      {
+        icon: '🛟',
+        title: 'Goals and emergency fund',
+        text: 'A suggested fund of 1, 3, 6 or 12 months calculated from your real monthly floor. Nothing is created without your yes.',
+      },
+    ],
+    howTitle: 'How it works',
+    steps: [
+      { n: '1', title: 'Log what you have', text: 'Your cards with their due dates and your debts. No bank connection and no Social Security number.' },
+      { n: '2', title: 'See your plan', text: 'Attack order, total monthly minimum, and your debt-free date, calculated from your figures.' },
+      { n: '3', title: 'Move forward each payday', text: 'Scan receipts, log payments, and watch the date get closer. The app warns you before each due date.' },
+    ],
+    plansTitle: 'Honest plans',
+    freeName: 'Free',
+    freePrice: '$0',
+    freeItems: ['Full tracking: cards, debts, goals and subscriptions', 'Receipt scanner: 2/day, 20/month', '1 AI insight per day', 'Export your data, always'],
+    proName: 'Pro',
+    proPrice: 'Launch price to be announced',
+    proItems: ['Scanner 10/day, no monthly cap', 'AI chat in every section, 10/day', 'Advance due-date warnings', 'PDF reports and comparisons'],
+    betaNote: 'During the closed beta, the 10 testers use everything free and tell us what works and what does not.',
+    faqTitle: 'Straight answers',
+    faqs: [
+      { q: 'Does it connect to my bank?', a: 'No. You log your cards and debts; the app never enters your bank or asks for bank passwords.' },
+      { q: 'Does it hold or move my money?', a: 'Never. FinanceAI Pro only keeps your records and calculations. Your money stays where it is.' },
+      { q: 'What language is it in?', a: 'Spanish and English, with an in-app selector and time zone based on your city.' },
+      { q: 'Can the AI invent numbers?', a: 'The math is done by a deterministic engine using your data, and validation rejects figures that do not come from there. AI only explains.' },
+    ],
+    finalCta: 'Start free in the beta',
+    footer: 'FinanceAI Pro by Climberforsuccess — Made for the Latino community in the U.S.',
+    privacy: 'Privacy Policy',
+    terms: 'Terms of Service',
   },
-  {
-    title: 'IA que no inventa cifras',
-    text: 'Las cuentas las hace un motor determinista; la IA solo explica. Cada número que ves salió de tus datos.',
-  },
-  {
-    title: 'Tarjetas bajo control',
-    text: 'Utilización, límites y APR de cada tarjeta en un solo lugar, con alerta cuando una te está costando caro.',
-  },
-  {
-    title: 'Suscripciones visibles',
-    text: 'Todo lo que se cobra solo, normalizado a costo mensual real, para decidir qué se queda y qué se va.',
-  },
-  {
-    title: 'Metas y flujo de 30 días',
-    text: 'Ingresos, gastos y flujo neto del último mes, junto al avance de tus metas de ahorro.',
-  },
-]
+}
 
 export default function Landing() {
+  const { language, setLanguage } = useLanguage()
+  const c = copy[language]
+
   return (
     <div className="min-h-screen bg-[#081426] text-white">
-      {/* Barra superior */}
       <header className="border-b border-white/10">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
           <div>
             <p className="text-xl font-bold leading-none">FinanceAI Pro</p>
-            <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-cyan-300">
-              By Climberforsuccess
-            </p>
+            <p className="mt-1 text-[11px] uppercase tracking-[0.2em] text-cyan-300">By Climberforsuccess</p>
           </div>
           <div className="flex items-center gap-3">
-            <Link to="/login" className="text-sm font-medium text-slate-200 hover:text-white">
-              Iniciar sesión
-            </Link>
-            <Link
-              to="/login"
-              className="rounded-lg border border-cyan-300 px-4 py-2 text-sm font-semibold text-cyan-200 transition hover:bg-cyan-300 hover:text-[#081426]"
-            >
-              Empezar Gratis
+            <div className="flex overflow-hidden rounded-lg border border-white/20 text-xs font-semibold">
+              <button onClick={() => setLanguage('es')} className={`px-2.5 py-1.5 ${language === 'es' ? 'bg-cyan-300 text-[#081426]' : 'text-slate-300'}`}>ES</button>
+              <button onClick={() => setLanguage('en')} className={`px-2.5 py-1.5 ${language === 'en' ? 'bg-cyan-300 text-[#081426]' : 'text-slate-300'}`}>EN</button>
+            </div>
+            <Link to="/login" className="hidden text-sm font-medium text-slate-200 hover:text-white sm:block">{c.login}</Link>
+            <Link to="/login" className="rounded-lg border border-cyan-300 px-4 py-2 text-sm font-semibold text-cyan-200 transition hover:bg-cyan-300 hover:text-[#081426]">
+              {c.start}
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="mx-auto max-w-6xl px-6 pb-16 pt-20 text-center">
-        <p className="mb-5 inline-block rounded-full border border-orange-400/50 bg-orange-500/10 px-4 py-1 text-sm font-medium text-orange-300">
-          Beta cerrada — buscamos 10 probadores
-        </p>
-        <h1 className="mx-auto max-w-4xl text-4xl font-extrabold leading-tight sm:text-6xl">
-          Toma el control de tus <span className="text-cyan-300">finanzas con IA</span>
-        </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-300">
-          Gestiona tus deudas, tarjetas y suscripciones en español, con un plan de salida
-          calculado con tus cifras reales. La IA explica; nunca inventa un número.
-        </p>
-        <Link
-          to="/login"
-          className="mt-10 inline-block rounded-xl bg-cyan-300 px-8 py-4 text-lg font-bold text-[#081426] shadow-[0_0_40px_rgba(103,232,249,0.35)] transition hover:bg-cyan-200"
-        >
-          Empezar Gratis Ahora
-        </Link>
-        <p className="mt-4 text-sm text-slate-400">
-          Sin tarjeta para registrarte. Tus datos son tuyos: nadie más puede verlos.
-        </p>
+      {/* Hero + maqueta */}
+      <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-14 lg:grid-cols-2 lg:pt-20">
+        <div className="text-center lg:text-left">
+          <p className="mb-5 inline-block rounded-full border border-orange-400/50 bg-orange-500/10 px-4 py-1 text-sm font-medium text-orange-300">
+            {c.badge}
+          </p>
+          <h1 className="text-4xl font-extrabold leading-tight sm:text-5xl">
+            {c.heroTitleA}<span className="text-cyan-300">{c.heroTitleB}</span>
+          </h1>
+          <p className="mx-auto mt-6 max-w-xl text-lg text-slate-300 lg:mx-0">{c.heroSub}</p>
+          <Link
+            to="/login"
+            className="mt-9 inline-block rounded-xl bg-cyan-300 px-8 py-4 text-lg font-bold text-[#081426] shadow-[0_0_40px_rgba(103,232,249,0.35)] transition hover:bg-cyan-200"
+          >
+            {c.heroCta}
+          </Link>
+          <p className="mt-4 text-sm text-slate-400">{c.heroNote}</p>
+        </div>
+
+        {/* Maqueta CSS con datos de ejemplo */}
+        <div className="relative mx-auto w-full max-w-md" aria-hidden="true">
+          <span className="absolute -top-3 right-3 z-10 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-[#081426]">
+            {c.example}
+          </span>
+          <div className="rounded-3xl border border-white/10 bg-[#0e2140] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
+            <p className="text-sm text-slate-400">{c.mockFree}</p>
+            <p className="mt-1 text-4xl font-extrabold text-cyan-300">{c.mockDate}</p>
+            <p className="mt-1 text-sm text-slate-300">{c.mockMonths}</p>
+            <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400" />
+            </div>
+            <div className="mt-6 rounded-2xl bg-gradient-to-br from-indigo-700 via-blue-800 to-[#0e2140] p-5 shadow-lg">
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-xs uppercase tracking-widest text-blue-200">Banco Ejemplo</p>
+                  <p className="font-semibold">{c.mockCard} ···· 1234</p>
+                </div>
+                <span className="rounded-full bg-red-500/90 px-2.5 py-1 text-xs font-bold">88%</span>
+              </div>
+              <p className="mt-5 text-3xl font-extrabold">$4,320</p>
+              <p className="mt-2 text-sm text-blue-100">{c.mockDue}</p>
+              <p className="mt-3 inline-block rounded-full bg-amber-400 px-3 py-1 text-xs font-bold text-[#081426]">{c.mockAttack}</p>
+            </div>
+            <div className="mt-5 flex justify-end">
+              <span className="rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-[#081426] shadow-lg">✨ {c.mockAsk}</span>
+            </div>
+          </div>
+        </div>
       </section>
 
-      {/* Servicios */}
-      <section className="mx-auto max-w-6xl px-6 pb-20">
+      {/* Valor real de hoy */}
+      <section className="mx-auto max-w-6xl px-5 pb-20">
         <h2 className="text-center text-3xl font-bold sm:text-4xl">
-          Lo que la app <span className="text-cyan-300">sí hace hoy</span>
+          {c.valueTitleA}<span className="text-cyan-300">{c.valueTitleB}</span>
         </h2>
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {services.map((s) => (
-            <article
-              key={s.title}
-              className="rounded-2xl border border-white/10 bg-[#0e2140] p-6 transition hover:border-cyan-300/40"
-            >
-              <h3 className="text-lg font-semibold text-cyan-200">{s.title}</h3>
-              <p className="mt-3 text-slate-300">{s.text}</p>
+          {c.services.map((s) => (
+            <article key={s.title} className="rounded-2xl border border-white/10 bg-[#0e2140] p-6 transition hover:border-cyan-300/40">
+              <p className="text-3xl" aria-hidden="true">{s.icon}</p>
+              <h3 className="mt-3 text-lg font-semibold text-cyan-200">{s.title}</h3>
+              <p className="mt-2 text-slate-300">{s.text}</p>
             </article>
           ))}
         </div>
       </section>
 
-      {/* Precio beta */}
-      <section className="mx-auto max-w-6xl px-6 pb-24">
-        <div className="mx-auto max-w-2xl rounded-3xl bg-gradient-to-br from-orange-500 to-orange-600 p-8 text-center shadow-[0_20px_60px_rgba(249,115,22,0.35)]">
-          <p className="text-sm font-semibold uppercase tracking-widest text-orange-100">
-            Precio de fundador — beta
-          </p>
-          <p className="mt-4 text-5xl font-extrabold">
-            $0 <span className="text-xl font-medium text-orange-100">durante la beta</span>
-          </p>
-          <p className="mx-auto mt-4 max-w-md text-orange-50">
-            Los 10 probadores usan todo gratis y nos dicen qué funciona y qué no.
-            El precio final se decide con ellos, no antes.
-          </p>
-          <Link
-            to="/login"
-            className="mt-8 inline-block rounded-xl bg-white px-8 py-3 font-bold text-orange-600 transition hover:bg-orange-50"
-          >
-            Quiero ser probador
+      {/* Cómo funciona */}
+      <section className="mx-auto max-w-6xl px-5 pb-20">
+        <h2 className="text-center text-3xl font-bold sm:text-4xl">{c.howTitle}</h2>
+        <div className="mt-12 grid gap-6 md:grid-cols-3">
+          {c.steps.map((s) => (
+            <div key={s.n} className="rounded-2xl border border-white/10 bg-[#0e2140] p-6 text-center">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cyan-300 text-xl font-extrabold text-[#081426]">{s.n}</span>
+              <h3 className="mt-4 text-lg font-semibold">{s.title}</h3>
+              <p className="mt-2 text-slate-300">{s.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Planes */}
+      <section className="mx-auto max-w-6xl px-5 pb-20">
+        <h2 className="text-center text-3xl font-bold sm:text-4xl">{c.plansTitle}</h2>
+        <div className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2">
+          <article className="rounded-3xl border border-white/10 bg-[#0e2140] p-8">
+            <h3 className="text-xl font-bold">{c.freeName}</h3>
+            <p className="mt-3 text-4xl font-extrabold">{c.freePrice}</p>
+            <ul className="mt-6 space-y-3 text-slate-300">
+              {c.freeItems.map((i) => <li key={i}>✅ {i}</li>)}
+            </ul>
+          </article>
+          <article className="rounded-3xl border border-amber-400/50 bg-[#0e2140] p-8">
+            <h3 className="text-xl font-bold text-amber-300">{c.proName}</h3>
+            <p className="mt-3 text-2xl font-extrabold">{c.proPrice}</p>
+            <ul className="mt-6 space-y-3 text-slate-300">
+              {c.proItems.map((i) => <li key={i}>✅ {i}</li>)}
+            </ul>
+          </article>
+        </div>
+        <p className="mx-auto mt-8 max-w-2xl text-center text-slate-300">{c.betaNote}</p>
+        <div className="mt-8 text-center">
+          <Link to="/login" className="inline-block rounded-xl bg-cyan-300 px-8 py-4 text-lg font-bold text-[#081426] transition hover:bg-cyan-200">
+            {c.finalCta}
           </Link>
         </div>
       </section>
 
+      {/* FAQ */}
+      <section className="mx-auto max-w-4xl px-5 pb-24">
+        <h2 className="text-center text-3xl font-bold sm:text-4xl">{c.faqTitle}</h2>
+        <div className="mt-10 space-y-4">
+          {c.faqs.map((f) => (
+            <article key={f.q} className="rounded-2xl border border-white/10 bg-[#0e2140] p-6">
+              <h3 className="font-semibold text-cyan-200">{f.q}</h3>
+              <p className="mt-2 text-slate-300">{f.a}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
       <footer className="border-t border-white/10 py-8 text-center text-sm text-slate-400">
-        FinanceAI Pro by Climberforsuccess — Hecho para la comunidad latina en EE.UU.
+        {c.footer}
         <div className="mt-3 flex justify-center gap-6">
-          <Link to="/privacy" className="hover:text-cyan-300">Política de Privacidad</Link>
-          <Link to="/terms" className="hover:text-cyan-300">Términos de Servicio</Link>
+          <Link to="/privacy" className="hover:text-cyan-300">{c.privacy}</Link>
+          <Link to="/terms" className="hover:text-cyan-300">{c.terms}</Link>
         </div>
       </footer>
     </div>
