@@ -233,16 +233,23 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
 
           <div>
             <label className="block text-sm font-medium text-slate-200 mb-1">
-              Card Color
+              {es ? 'Color de la tarjeta' : 'Card Color'}
             </label>
             <div className="flex flex-wrap gap-2">
+              {!colorEntries.some(([, v]) => v === formData.color) && (
+                <span
+                  className="w-8 h-8 rounded-lg border-2 border-white ring-2 ring-white/70 scale-110"
+                  style={{ backgroundColor: formData.color }}
+                  title={es ? 'Color actual' : 'Current color'}
+                />
+              )}
               {colorEntries.map(([colorName, colorValue]) => (
                 <button
                   key={colorName}
                   type="button"
                   onClick={() => setFormData({ ...formData, color: colorValue })}
                   className={`w-8 h-8 rounded-lg border-2 transition ${
-                    formData.color === colorValue ? 'border-black' : 'border-white/20'
+                    formData.color === colorValue ? 'border-white ring-2 ring-white/70 scale-110' : 'border-white/20'
                   }`}
                   style={{ backgroundColor: colorValue }}
                   title={colorName}

@@ -37,7 +37,49 @@ const CARD_COLORS = {
   lime: '#00FF41',
 }
 
-const colorList = Object.values(CARD_COLORS)
+// Colores que las capas viejas ponían por defecto sin que el usuario
+// escogiera: se tratan como "sin color" y se resuelven por banco/nombre.
+const UNSET_COLORS = new Set(['#00eeff', '#3b82f6'])
+
+const BANK_COLORS: Array<[string[], string]> = [
+  [['amex', 'american express'], '#2E77BC'],
+  [['capital one'], '#C0392B'],
+  [['dcu', 'digital federal'], '#0E7C5B'],
+  [['apple'], '#4A4A52'],
+  [["bj's", 'bjs', 'bj '], '#D22630'],
+  [['amazon'], '#E07B00'],
+  [['veridian'], '#007A33'],
+  [['chase'], '#117ACA'],
+  [['citi'], '#2557D6'],
+  [['discover'], '#F48120'],
+  [['wells fargo'], '#B31B34'],
+  [['bank of america', 'bofa'], '#8C1D40'],
+]
+
+const AUTO_PALETTE = ['#0066FF', '#9D00FF', '#00A86B', '#E91E63', '#FF6D00', '#00838F', '#5B4FFF', '#C2185B', '#2E7D32', '#6A1B9A']
+
+// Color efectivo de la tarjeta: el escogido por el usuario manda; si no
+// hay uno escogido, tono del banco conocido o hash estable del nombre.
+const resolveCardColor = (card: Card): string => {
+  const saved = (card.color || '').trim().toLowerCase()
+  if (saved && !UNSET_COLORS.has(saved)) return card.color as string
+  const haystack = `${card.bank || ''} ${card.name || ''}`.toLowerCase()
+  for (const [keys, color] of BANK_COLORS) {
+    if (keys.some((k) => haystack.includes(k))) return color
+  }
+  let hash = 0
+  for (let i = 0; i < haystack.length; i++) hash = (hash * 31 + haystack.charCodeAt(i)) >>> 0
+  return AUTO_PALETTE[hash % AUTO_PALETTE.length]
+}
+
+// Oscurece un hex multiplicando sus canales (factor < 1), para el
+// degradado de la tarjeta manteniendo el texto blanco legible.
+const shade = (hex: string, factor: number): string => {
+  const m = hex.replace('#', '')
+  if (m.length !== 6) return hex
+  const ch = (i: number) => Math.max(0, Math.min(255, Math.round(parseInt(m.slice(i, i + 2), 16) * factor)))
+  return `rgb(${ch(0)},${ch(2)},${ch(4)})`
+}
 
 const getUtilizationColor = (utilization: number) => {
   if (utilization < 30) return '#22C55E'
@@ -71,10 +113,8 @@ export default function Cards() {
       setError(null)
       const response = await apiClient.get('/api/cards')
       const cardsData = response.data.data || []
-      const cardsWithColors = cardsData.map((card: Card, idx: number) => ({
+      const cardsWithColors = cardsData.map((card: Card) => ({
         ...card,
-        color: card.color || colorList[idx % colorList.length],
-        
         card_type: card.card_type || 'credit',
       }))
       setCards(cardsWithColors)
@@ -122,7 +162,9 @@ export default function Cards() {
   }
 
   const handleEditCard = (card: Card) => {
-    setEditingCard(card)
+    // El formulario muestra el color efectivo (escogido o automático),
+    // para que guardar sin tocar el color no lo pise con un defecto.
+    setEditingCard({ ...card, color: resolveCardColor(card) })
     setShowModal(true)
   }
 
@@ -346,6 +388,7 @@ export default function Cards() {
                 if (due) return language === 'es' ? `Vence en ${due.daysLeft} día(s) · mínimo $${(Number(card.minimum_payment) || 0).toFixed(2)}` : `Due in ${due.daysLeft} day(s) · minimum $${(Number(card.minimum_payment) || 0).toFixed(2)}`
                 return `APR ${apr.toFixed(2)}%`
               })()
+              const cardColor = resolveCardColor(card)
               const toggle = () => setFlipped((f) => ({ ...f, [card.id]: !f[card.id] }))
               const face = "absolute inset-0 rounded-2xl p-6 flex flex-col justify-between shadow-lg overflow-hidden [backface-visibility:hidden]"
               return (
@@ -360,16 +403,16 @@ export default function Cards() {
                     style={{ transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
                   >
                     {/* FRENTE */}
-                    <div className={face} style={{ background: 'linear-gradient(135deg,#081426 0%,#0e2140 65%,#123a6b 100%)' }}>
-                      <div className="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-cyan-300/10" />
-                      <div className="absolute -left-16 -bottom-20 w-52 h-52 rounded-full bg-cyan-300/5" />
+                    <div className={face} style={{ background: `linear-gradient(135deg,${shade(cardColor, 0.22)} 0%,${shade(cardColor, 0.45)} 55%,${shade(cardColor, 0.68)} 100%)` }}>
+                      <div className="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-white/10" />
+                      <div className="absolute -left-16 -bottom-20 w-52 h-52 rounded-full bg-white/5" />
                       <div className="relative flex justify-between items-start">
                         <div>
-                          <p className="text-xs uppercase font-bold tracking-widest text-cyan-200/80">{card.bank}</p>
+                          <p className="text-xs uppercase font-bold tracking-widest text-white/75">{card.bank}</p>
                           <p className="text-xl font-bold text-white mt-1">{card.name}</p>
                           {card.last_four && <p className="text-sm tracking-[0.3em] text-slate-300 mt-1">•••• {card.last_four}</p>}
                         </div>
-                        <span className="text-[11px] font-bold uppercase tracking-wide bg-cyan-300/15 text-cyan-200 border border-cyan-300/30 rounded-full px-2 py-1">
+                        <span className="text-[11px] font-bold uppercase tracking-wide bg-white/15 text-white border border-white/30 rounded-full px-2 py-1">
                           {isCredit ? (language === 'es' ? 'Crédito' : 'Credit') : (language === 'es' ? 'Débito' : 'Debit')}
                         </span>
                       </div>
@@ -398,9 +441,9 @@ export default function Cards() {
                       </div>
                     </div>
                     {/* REVERSO */}
-                    <div className={`${face} [transform:rotateY(180deg)]`} style={{ background: 'linear-gradient(135deg,#0e2140 0%,#081426 100%)' }}>
+                    <div className={`${face} [transform:rotateY(180deg)]`} style={{ background: `linear-gradient(135deg,${shade(cardColor, 0.42)} 0%,${shade(cardColor, 0.2)} 100%)` }}>
                       <div className="relative">
-                        <p className="text-xs uppercase font-bold tracking-widest text-cyan-200/80">{card.name}</p>
+                        <p className="text-xs uppercase font-bold tracking-widest text-white/75">{card.name}</p>
                         <div className="grid grid-cols-2 gap-x-4 gap-y-3 mt-4 text-sm">
                           <div><p className="text-[11px] uppercase text-slate-400">APR</p><p className="font-bold text-white">{apr.toFixed(2)}%</p></div>
                           <div><p className="text-[11px] uppercase text-slate-400">{language === 'es' ? 'Interés est./mes' : 'Est. interest/mo'}</p><p className="font-bold text-orange-300">${(balance * apr / 1200).toFixed(2)}</p></div>
