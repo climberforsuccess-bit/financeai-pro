@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import DebtDetailModal from '../components/DebtDetailModal'
@@ -41,6 +41,8 @@ interface Card {
   limit_amount?: number
   apr?: number
   utilization_ratio?: number
+  minimum_payment?: number
+  initial_balance?: number | null
 }
 
 export default function Debts() {
@@ -62,6 +64,7 @@ export default function Debts() {
   const [payAmount, setPayAmount] = useState('')
   const [payDate, setPayDate] = useState(new Date().toISOString().split('T')[0])
   const [paying, setPaying] = useState(false)
+  const [extraMonthly, setExtraMonthly] = useState(200)
   const [formData, setFormData] = useState({
     name: '',
     total_amount: '',
@@ -229,40 +232,6 @@ export default function Debts() {
     return typeMap[type] || type
   }
 
-  const getStatusLabel = (status: string): string => {
-    const statusMap: { [key: string]: string } = {
-      active: t('debts.status.active'),
-      inactive: t('debts.status.inactive'),
-      paid: t('debts.status.paid'),
-    }
-    return statusMap[status] || t('debts.status.active')
-  }
-
-  const getPaymentProgress = (debt: any, isCard: boolean = false): number => {
-    if (isCard) {
-      const limit = Number(debt.limit_amount) || 1
-      const balance = Number(debt.balance) || 0
-      const available = limit - balance
-      const progress = (available / limit) * 100
-      
-      return Math.min(progress, 100)
-    }
-    
-    const total = Number(debt.total_amount) || 0
-    const balance = Number(debt.current_balance) || 0
-    const paid = Math.max(0, total - balance)
-    const progress = total > 0 ? (paid / total) * 100 : 0
-
-    return Math.min(progress, 100)
-  }
-
-  const getProgressColor = (progress: number): string => {
-    if (progress < 25) return 'bg-red-500'
-    if (progress < 50) return 'bg-yellow-500'
-    if (progress < 75) return 'bg-cyan-400'
-    return 'bg-green-500'
-  }
-
   const manualDebts = debts.filter(debt => {
     const total = Number(debt.total_amount) || 0
     const hasNoCard = !debt.card_id || debt.card_id === null
@@ -290,14 +259,12 @@ export default function Debts() {
       card_name: c.name,
       limit_amount: c.limit_amount,
       balance: c.balance,
-      minimum_payment: 0,
+      minimum_payment: Number(c.minimum_payment) || 0,
+      initial_balance: c.initial_balance ?? null,
     }))
   ]
 
   const totalDebt = allDebts.reduce((sum, d) => sum + Number(d.current_balance), 0)
-  const totalOriginal = allDebts.reduce((sum, d) => sum + Number(d.total_amount || d.current_balance), 0)
-  const totalPaid = Math.max(0, totalOriginal - totalDebt)
-  const paidPct = totalOriginal > 0 ? Math.min(100, (totalPaid / totalOriginal) * 100) : 0
   const activeDebts = allDebts.filter((d) => Number(d.current_balance) > 0).length
 
   // --- Simulador de pago de deudas (Puerta A) ---
@@ -315,6 +282,36 @@ export default function Debts() {
     (sum, d) => sum + (d.minimum_payment || 0),
     0
   )
+
+  const es = language === 'es'
+  const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  // Interés que come cada mes: saldo × APR ÷ 1200, deudas + tarjetas.
+  const monthlyInterest = allDebts.reduce(
+    (sum, d) => sum + (Number(d.current_balance) || 0) * (Number(d.interest_rate) || 0) / 1200, 0)
+  const missingMinimums = allDebts.filter(d => Number(d.current_balance) > 0 && !(Number(d.minimum_payment) > 0))
+  // Orden de ataque: avalancha, mayor APR primero (empate: mayor interés $/mes).
+  const attackOrder = [...allDebts]
+    .filter(d => Number(d.current_balance) > 0)
+    .sort((a, b) => (Number(b.interest_rate) || 0) - (Number(a.interest_rate) || 0)
+      || Number(b.current_balance) * Number(b.interest_rate) - Number(a.current_balance) * Number(a.interest_rate))
+  // Fecha en que muere cada deuda pagando mínimos (avalancha, mínimos liberados se reciclan).
+  // Sin mínimos completos no se inventa fecha.
+  const baselinePlan = useMemo(
+    () => (simulatableDebts.length && missingMinimums.length === 0
+      ? calculateAvalancheStrategy(simulatableDebts, totalMinimums) : null),
+    [JSON.stringify(simulatableDebts), totalMinimums, missingMinimums.length])
+  const payoffById = new Map((baselinePlan?.debts || []).map(d => [d.id, d.payoffMonth]))
+  const monthLabel = (months: number) => {
+    const d = new Date(new Date().getFullYear(), new Date().getMonth() + months, 1)
+    return d.toLocaleDateString(es ? 'es-US' : 'en-US', { month: 'long', year: 'numeric' })
+  }
+  // «¿Y si pago $X extra?» — simulación determinista en vivo, extra en orden avalancha.
+  const extraPlan = useMemo(
+    () => (simulatableDebts.length
+      ? calculateAvalancheStrategy(simulatableDebts, totalMinimums + extraMonthly) : null),
+    [JSON.stringify(simulatableDebts), totalMinimums, extraMonthly])
+  const extraFinishes = !!extraPlan && extraPlan.debts.every(d => d.payoffMonth > 0)
+  const baseFinishes = !!baselinePlan && baselinePlan.debts.every(d => d.payoffMonth > 0)
 
   const handleSimulate = () => {
     const budget = parseFloat(monthlyBudget)
@@ -389,50 +386,68 @@ export default function Debts() {
         </div>
       </div>
 
-      {/* KPI + progreso, como la pantalla Salir de Deudas de la antigua */}
-      <div className="grid gap-4 sm:grid-cols-3 mb-6">
-        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
-          <p className="text-xs uppercase tracking-widest text-slate-400">Deuda total</p>
-          <p className="mt-2 text-3xl font-extrabold text-red-400">${totalDebt.toLocaleString('en-US', { maximumFractionDigits: 0 })}</p>
-        </div>
-        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
-          <p className="text-xs uppercase tracking-widest text-slate-400">Pago mínimo total</p>
-          <p className="mt-2 text-3xl font-extrabold text-orange-400">${totalMinimums.toLocaleString('en-US', { maximumFractionDigits: 0 })}</p>
-        </div>
-        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5">
-          <p className="text-xs uppercase tracking-widest text-slate-400">Deudas activas</p>
-          <p className="mt-2 text-3xl font-extrabold text-cyan-300">{activeDebts}</p>
+      {/* INTERÉS TOTAL AL MES: el enemigo con cifra */}
+      <div className="rounded-2xl p-6 sm:p-8 mb-6 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-red-400/30">
+        <p className="text-slate-300 text-sm">{es ? 'Interés que pagas cada mes' : 'Interest you pay every month'}</p>
+        <p className="text-4xl sm:text-5xl font-extrabold text-red-400">{money(monthlyInterest)}<span className="text-xl text-slate-400">/{es ? 'mes' : 'mo'}</span></p>
+        <p className="text-slate-300 mt-2">
+          {totalDebt > 0
+            ? (es ? `Esto te come cada mes sobre ${money(totalDebt)} de deuda en ${activeDebts} deuda(s). Cada pago a la de mayor APR lo baja.`
+                  : `This eats you every month on ${money(totalDebt)} of debt across ${activeDebts} debt(s). Every payment to the highest APR lowers it.`)
+            : (es ? 'Sin deudas activas: cero interés comiéndote. Ese es el destino.' : 'No active debts: zero interest eating you. That is the destination.')}
+        </p>
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-300">
+          <span>{es ? 'Mínimos totales' : 'Total minimums'}: <b className="text-orange-300">{money(totalMinimums)}/{es ? 'mes' : 'mo'}</b></span>
+          <span>{es ? 'Deuda total' : 'Total debt'}: <b className="text-white">{money(totalDebt)}</b></span>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-cyan-300/20 bg-[#0e2140] p-6 mb-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="text-xl font-bold text-white">Progreso para salir de deudas</h2>
-          <span className="rounded-md bg-green-400/15 px-2 py-1 text-sm font-bold text-green-300">{paidPct.toFixed(0)}%</span>
-        </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border-l-4 border-cyan-300 bg-[#0a1a33] p-4">
-            <p className="text-xs uppercase tracking-widest text-slate-400">Pagado</p>
-            <p className="mt-1 text-xl font-bold text-cyan-200">${totalPaid.toLocaleString('en-US', { maximumFractionDigits: 0 })}</p>
+      {/* ¿Y SI PAGO $X EXTRA? */}
+      {simulatableDebts.length > 0 && (
+        <div className="rounded-2xl border border-cyan-300/20 bg-[#0e2140] p-6 mb-8">
+          <h2 className="text-xl font-bold text-white">{es ? '¿Y si pago extra cada mes?' : 'What if I pay extra every month?'}</h2>
+          <div className="mt-4 flex items-center gap-4">
+            <input type="range" min={0} max={2000} step={25} value={extraMonthly}
+              onChange={(e) => setExtraMonthly(Number(e.target.value))}
+              className="flex-1 accent-cyan-300" aria-label={es ? 'Pago extra mensual' : 'Extra monthly payment'} />
+            <span className="text-2xl font-extrabold text-cyan-300 whitespace-nowrap">+{money(extraMonthly)}</span>
           </div>
-          <div className="rounded-xl border-l-4 border-cyan-300 bg-[#0a1a33] p-4">
-            <p className="text-xs uppercase tracking-widest text-slate-400">Falta</p>
-            <p className="mt-1 text-xl font-bold text-cyan-200">${totalDebt.toLocaleString('en-US', { maximumFractionDigits: 0 })}</p>
-          </div>
-          <div className="rounded-xl border-l-4 border-cyan-300 bg-[#0a1a33] p-4">
-            <p className="text-xs uppercase tracking-widest text-slate-400">Estimado</p>
-            <p className="mt-1 text-xl font-bold text-cyan-200">{simPlan ? formatMonths(simPlan.totalMonths) : 'Simula abajo'}</p>
-          </div>
+          {missingMinimums.length > 0 && (
+            <p className="mt-3 text-sm text-amber-300">
+              {es ? `Ojo: falta el pago mínimo de ${missingMinimums.map(d => d.name).join(', ')}; la simulación lo trata como $0. Añádelo y la fecha será real.`
+                  : `Heads up: minimum payment missing for ${missingMinimums.map(d => d.name).join(', ')}; the simulation treats it as $0. Add it and the date will be real.`}
+            </p>
+          )}
+          {extraPlan && (extraFinishes ? (
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              <div className="rounded-xl border-l-4 border-cyan-300 bg-[#0a1a33] p-4">
+                <p className="text-xs uppercase tracking-widest text-slate-400">{es ? 'Libre de deudas el' : 'Debt-free on'}</p>
+                <p className="mt-1 text-xl font-bold text-cyan-200 capitalize">{monthLabel(extraPlan.totalMonths)}</p>
+                <p className="text-xs text-slate-400">{formatMonths(extraPlan.totalMonths)}</p>
+              </div>
+              <div className="rounded-xl border-l-4 border-green-400 bg-[#0a1a33] p-4">
+                <p className="text-xs uppercase tracking-widest text-slate-400">{es ? 'Meses que te ahorras' : 'Months you save'}</p>
+                <p className="mt-1 text-xl font-bold text-green-300">{baseFinishes && baselinePlan ? Math.max(0, baselinePlan.totalMonths - extraPlan.totalMonths) : '—'}</p>
+                <p className="text-xs text-slate-400">{es ? 'vs solo mínimos' : 'vs minimums only'}</p>
+              </div>
+              <div className="rounded-xl border-l-4 border-green-400 bg-[#0a1a33] p-4">
+                <p className="text-xs uppercase tracking-widest text-slate-400">{es ? 'Interés que te ahorras' : 'Interest you save'}</p>
+                <p className="mt-1 text-xl font-bold text-green-300">{baseFinishes && baselinePlan ? money(Math.max(0, baselinePlan.totalInterestPaid - extraPlan.totalInterestPaid)) : '—'}</p>
+                <p className="text-xs text-slate-400">{es ? `Interés total: ${money(extraPlan.totalInterestPaid)}` : `Total interest: ${money(extraPlan.totalInterestPaid)}`}</p>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-amber-300">
+              {es ? 'Con ese extra las deudas no se liquidan en 50 años: algún mínimo no cubre ni el interés. Sube el extra o revisa los mínimos.'
+                  : 'With that extra the debts do not pay off within 50 years: some minimum does not even cover interest. Raise the extra or check the minimums.'}
+            </p>
+          ))}
+          <p className="mt-3 text-xs text-slate-500">
+            {es ? 'Simulación mes a mes con interés (saldo × APR ÷ 1200): mínimos a todas y el extra a la de mayor APR; al morir una deuda, su mínimo se recicla a la siguiente.'
+                : 'Month-by-month simulation with interest (balance × APR ÷ 1200): minimums to all, extra to the highest APR; when a debt dies, its minimum rolls to the next.'}
+          </p>
         </div>
-        <div className="mt-5 h-3 overflow-hidden rounded-full bg-[#0a1a33]">
-          <div className="h-full rounded-full bg-gradient-to-r from-green-400 to-cyan-300 transition-all" style={{ width: `${paidPct}%` }} />
-        </div>
-        <p className="mt-4 text-sm text-slate-300">
-          {totalDebt <= 0
-            ? 'Sin deudas activas. Ese es el destino.'
-            : `Vas ${paidPct.toFixed(0)}% del camino. Mantén el ritmo y ataca primero la deuda que más interés te cobra.`}
-        </p>
-      </div>
+      )}
 
       {showForm && (
         <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
@@ -674,84 +689,93 @@ export default function Debts() {
         )}
       </div>
 
-      <div className="bg-[#0e2140] rounded-lg shadow overflow-x-auto">
-        {allDebts.length > 0 ? (
-          <table className="w-full text-sm">
-            <thead className="border-b bg-[#0a1a33]">
-              <tr>
-                <th className="text-left py-3 px-4 font-medium text-slate-200">{t('debts.name')}</th>
-                <th className="text-left py-3 px-4 font-medium text-slate-200">{t('debts.type')}</th>
-                <th className="text-right py-3 px-4 font-medium text-slate-200">Total / Límite</th>
-                <th className="text-right py-3 px-4 font-medium text-slate-200">Pagado / Disponible</th>
-                <th className="text-right py-3 px-4 font-medium text-slate-200">Falta / Balance</th>
-                <th className="text-center py-3 px-4 font-medium text-slate-200">Progreso</th>
-                <th className="text-left py-3 px-4 font-medium text-slate-200">{t('debts.status')}</th>
-                <th className="text-center py-3 px-4 font-medium text-slate-200">{language === 'es' ? 'Acciones' : 'Actions'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {allDebts.map((debt: any) => {
-                const progress = getPaymentProgress(debt, debt.isCard)
-                const progressColor = getProgressColor(progress)
-                const debtType = debt.isCard ? 'credit_card' : debt.debt_type
-                const totalAmount = debt.total_amount || 0
-                const paidAmount = Math.max(0, totalAmount - Number(debt.current_balance || 0))
-                return (
-                  <tr 
-                    key={debt.id} 
-                    className="border-b hover:bg-cyan-300/10 transition cursor-pointer"
-                    onClick={() => !debt.isCard && setSelectedDebt(debt)}
-                  >
-                    <td className="py-3 px-4 font-medium">
-                      {debt.name}
-                    </td>
-                    <td className="py-3 px-4">{getDebtTypeLabel(debtType)}</td>
-                    <td className="text-right py-3 px-4 font-semibold">${totalAmount?.toFixed(2) || '0.00'}</td>
-                    <td className="text-right py-3 px-4 font-semibold text-green-600">${paidAmount?.toFixed(2) || '0.00'}</td>
-                    <td className="text-right py-3 px-4 font-semibold text-red-600">${debt.current_balance?.toFixed(2) || '0.00'}</td>
-                    <td className="text-center py-3 px-4">
-                      <div className="flex items-center justify-center gap-2">
-                        <div className="w-24 bg-[#1a3560] rounded-full h-2">
-                          <div
-                            className={`h-full ${progressColor} rounded-full transition-all`}
-                            style={{ width: `${Math.min(progress, 100)}%` }}
-                          />
+      {/* ORDEN DE ATAQUE: avalancha, mayor APR primero */}
+      <div className="mb-8">
+        <h2 className="text-xl font-bold text-white mb-1">{es ? 'Orden de ataque' : 'Attack order'}</h2>
+        <p className="text-sm text-slate-400 mb-4">
+          {es ? 'Avalancha: mayor APR primero, es el orden que menos interés paga.' : 'Avalanche: highest APR first, the order that pays the least interest.'}
+          {missingMinimums.length > 0 && (es
+            ? ` Sin fecha de muerte hasta que añadas el mínimo de ${missingMinimums.map(d => d.name).join(', ')}.`
+            : ` No payoff dates until you add the minimum for ${missingMinimums.map(d => d.name).join(', ')}.`)}
+        </p>
+        {attackOrder.length > 0 ? (
+          <ol className="space-y-3">
+            {attackOrder.map((debt: any, i: number) => {
+              const balance = Number(debt.current_balance) || 0
+              const apr = Number(debt.interest_rate) || 0
+              const interestMo = balance * apr / 1200
+              const payoffMonth = payoffById.get(debt.id)
+              // Progreso: manuales contra total_amount/amount_paid; tarjetas contra initial_balance.
+              const start = debt.isCard
+                ? (debt.initial_balance != null ? Number(debt.initial_balance) : null)
+                : (Number(debt.total_amount) > 0 ? Number(debt.total_amount) : null)
+              const delta = start !== null ? start - balance : null
+              const pct = start !== null && start > 0 ? Math.max(0, Math.min(100, (delta! / start) * 100)) : null
+              return (
+                <li key={debt.id}
+                  className={`rounded-2xl border p-4 sm:p-5 bg-[#0e2140] ${i === 0 ? 'border-amber-400/60' : 'border-white/10'} ${!debt.isCard ? 'cursor-pointer' : ''}`}
+                  onClick={() => !debt.isCard && setSelectedDebt(debt)}>
+                  <div className="flex items-start gap-3">
+                    <span className={`flex-none w-9 h-9 rounded-full flex items-center justify-center font-extrabold ${i === 0 ? 'bg-amber-400 text-slate-900' : 'bg-[#0a1a33] text-cyan-300 border border-cyan-300/30'}`}>{i + 1}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-white truncate">{debt.card_name || debt.name}</span>
+                        {debt.isCard && debt.bank && debt.card_name !== debt.bank && <span className="text-xs text-slate-400">{debt.bank}</span>}
+                        {i === 0 && <span className="rounded-md bg-amber-400/15 px-2 py-0.5 text-xs font-bold text-amber-300">🎯 {es ? 'Ataca esta primero' : 'Attack this one first'}</span>}
+                        <span className="text-xs text-slate-400">{getDebtTypeLabel(debt.isCard ? 'credit_card' : debt.debt_type)}</span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-300">
+                        <span>{es ? 'Saldo' : 'Balance'} <b className="text-white">{money(balance)}</b></span>
+                        <span>APR <b className={apr >= 20 ? 'text-red-400' : apr >= 10 ? 'text-amber-300' : 'text-green-300'}>{apr}%</b></span>
+                        <span>{es ? 'Interés' : 'Interest'} <b className="text-red-400">{money(interestMo)}/{es ? 'mes' : 'mo'}</b></span>
+                        {Number(debt.minimum_payment) > 0 && <span>{es ? 'Mínimo' : 'Minimum'} <b className="text-orange-300">{money(Number(debt.minimum_payment))}</b></span>}
+                        {payoffMonth ? (
+                          <span>{es ? 'Muere el' : 'Dies'} <b className="text-cyan-200 capitalize">{monthLabel(payoffMonth)}</b> <span className="text-slate-500">({es ? 'pagando mínimos' : 'paying minimums'})</span></span>
+                        ) : missingMinimums.length === 0 ? (
+                          <span className="text-amber-300">{es ? 'El mínimo no cubre el interés: no muere pagando solo el mínimo.' : 'The minimum does not cover interest: it never dies on minimums alone.'}</span>
+                        ) : null}
+                      </div>
+                      {delta !== null && pct !== null ? (
+                        <div className="mt-3">
+                          <div className="flex justify-between text-xs mb-1">
+                            <span className={delta > 0 ? 'text-green-300' : delta < 0 ? 'text-red-300' : 'text-slate-400'}>
+                              {delta > 0
+                                ? (es ? `🎉 Bajó ${money(delta)} desde ${money(start!)}` : `🎉 Down ${money(delta)} from ${money(start!)}`)
+                                : delta < 0
+                                  ? (es ? `Subió ${money(-delta)} desde ${money(start!)}. Sin maquillar: a bajarlo.` : `Up ${money(-delta)} from ${money(start!)}. No sugarcoating: bring it down.`)
+                                  : (es ? `Sin cambio desde ${money(start!)}` : `No change from ${money(start!)}`)}
+                            </span>
+                            <span className="text-slate-400">{pct.toFixed(0)}%</span>
+                          </div>
+                          <div className="h-2 rounded-full bg-[#0a1a33] overflow-hidden">
+                            <div className={`h-full rounded-full ${delta >= 0 ? 'bg-green-400' : 'bg-red-400'}`} style={{ width: `${delta >= 0 ? pct : 100}%` }} />
+                          </div>
                         </div>
-                        <span className="text-xs font-semibold text-slate-200 w-8">{progress.toFixed(0)}%</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                        {getStatusLabel(debt.status)}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-center">
-                      <div className="flex gap-2 justify-center">
+                      ) : (
+                        <p className="mt-2 text-xs text-slate-500">{es ? 'Progreso desde hoy: el punto de partida se fija al abrir Tarjetas.' : 'Progress from today: the starting point is set when you open Cards.'}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-2 flex-none">
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setPayDebt(debt); setPayAmount(''); setPayDate(new Date().toISOString().split('T')[0]) }}
+                        className="px-3 py-1.5 rounded-lg bg-cyan-300 text-[#081426] hover:bg-cyan-200 text-xs font-bold transition whitespace-nowrap">
+                        {es ? 'Registrar pago' : 'Record payment'}
+                      </button>
+                      {!debt.isCard && (
                         <button
-                          onClick={(e) => { e.stopPropagation(); setPayDebt(debt); setPayAmount(''); setPayDate(new Date().toISOString().split('T')[0]) }}
-                          className="px-3 py-1 rounded-lg bg-cyan-300/15 text-cyan-200 hover:bg-cyan-300/30 text-xs font-medium transition whitespace-nowrap"
-                        >
-                          {language === 'es' ? 'Registrar pago' : 'Record payment'}
+                          onClick={(e) => { e.stopPropagation(); handleDelete(debt) }}
+                          className="px-3 py-1.5 rounded-lg bg-red-500/15 text-red-300 hover:bg-red-500/30 text-xs font-medium transition">
+                          {es ? 'Eliminar' : 'Delete'}
                         </button>
-                        {!debt.isCard && (
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleDelete(debt) }}
-                            className="px-3 py-1 rounded-lg bg-red-500/15 text-red-300 hover:bg-red-500/30 text-xs font-medium transition"
-                          >
-                            {language === 'es' ? 'Eliminar' : 'Delete'}
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
         ) : (
-          <div className="p-8 text-center text-slate-400">
-            {t('debts.noDebts')}
-          </div>
+          <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-8 text-center text-slate-400">{t('debts.noDebts')}</div>
         )}
       </div>
 
