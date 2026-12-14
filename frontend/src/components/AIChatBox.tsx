@@ -69,8 +69,8 @@ export default function AIChatBox({
         </ul>
         <p className="text-sm text-slate-300">
           {language === 'es'
-            ? 'Precio de lanzamiento por anunciar. Mientras tanto, tu plan gratis sigue completo: registro, simulador, escáner e insight diario.'
-            : 'Launch pricing to be announced. Meanwhile your free plan stays complete: tracking, simulator, scanner and a daily insight.'}
+            ? 'Pro cuesta $7.99/mes o $59/año (fundadores: $4.99/mes de por vida, primeros 100 o hasta el 31 de enero de 2027). El cobro se activa pronto; mientras tanto, tu plan gratis sigue completo.'
+            : 'Pro is $7.99/mo or $59/yr (founders: $4.99/mo for life, first 100 or until January 31, 2027). Billing activates soon; meanwhile your free plan stays complete.'}
         </p>
       </div>
     )

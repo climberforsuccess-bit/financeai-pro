@@ -201,8 +201,8 @@ export default function Settings() {
         {plan === 'free' && (
           <p className="mt-4 text-sm text-cyan-200">
             {es
-              ? 'Precio de lanzamiento por anunciar. Mientras tanto, el plan Gratis es tuyo sin tarjeta.'
-              : 'Launch price to be announced. Meanwhile, the Free plan is yours with no card required.'}
+              ? 'Pro cuesta $7.99/mes o $59/año; precio de fundador $4.99/mes de por vida para los primeros 100 o hasta el 31 de enero de 2027. El cobro se activa pronto; mientras tanto, el plan Gratis es tuyo sin tarjeta.'
+              : 'Pro is $7.99/mo or $59/yr; founder price $4.99/mo for life for the first 100 or until January 31, 2027. Billing activates soon; meanwhile, the Free plan is yours with no card required.'}
           </p>
         )}
       </div>

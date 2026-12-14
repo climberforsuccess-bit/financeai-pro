@@ -1,12 +1,18 @@
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../context/LanguageContext'
+import { foundersLeft, FOUNDER_LIMIT } from '../lib/pricing'
 
 // Landing rediseñada 14-dic-2026: español primero, lo real que la app hace hoy,
 // maqueta con datos de ejemplo marcados, sin cifras de usuarios inventadas,
-// sin testimonios falsos y sin precio inventado (beta gratis, precio por anunciar).
+// sin testimonios falsos. Precios decididos 14-dic-2026: Pro $7.99/mes o
+// $59/año; Fundadores $4.99/mes de por vida, primeros 100 o hasta el
+// 31-ene-2027. Contador real o «primeros 100» sin inventar (lib/pricing).
 
 const copy = {
   es: {
+    founderBand: (left: number | null) => left === null
+      ? '🔥 Precio de fundador $4.99/mes de por vida — primeros 100 · hasta el 31 de enero'
+      : `🔥 Precio de fundador $4.99/mes de por vida — quedan ${left} de ${FOUNDER_LIMIT} · hasta el 31 de enero`,
     login: 'Iniciar sesión',
     start: 'Empezar gratis',
     badge: 'Beta cerrada — buscamos 10 probadores',
@@ -69,7 +75,10 @@ const copy = {
     freePrice: '$0',
     freeItems: ['Registro completo: tarjetas, deudas, metas y suscripciones', 'Escáner de recibos: 2 al día, 20 al mes', '1 insight de IA al día', 'Exportar tus datos, siempre'],
     proName: 'Pro',
-    proPrice: 'Precio de lanzamiento por anunciar',
+    proPrice: '$7.99/mes · $59/año',
+    founderName: 'Fundador',
+    founderPrice: '$4.99/mes de por vida',
+    founderItems: ['Todo lo de Pro, para siempre a este precio', 'Para los primeros 100 o hasta el 31 de enero de 2027', 'Lo que llegue primero cierra la oferta'],
     proItems: ['Escáner 10 al día, sin tope mensual', 'Chat IA en cada sección, 10 al día', 'Avisos anticipados de vencimiento', 'Reportes PDF y comparaciones'],
     betaNote: 'Durante la beta cerrada, los 10 probadores usan todo gratis y nos dicen qué funciona y qué no.',
     faqTitle: 'Preguntas directas',
@@ -85,6 +94,9 @@ const copy = {
     terms: 'Términos de Servicio',
   },
   en: {
+    founderBand: (left: number | null) => left === null
+      ? '🔥 Founder price $4.99/mo for life — first 100 · until January 31'
+      : `🔥 Founder price $4.99/mo for life — ${left} of ${FOUNDER_LIMIT} left · until January 31`,
     login: 'Log in',
     start: 'Start free',
     badge: 'Closed beta — looking for 10 testers',
@@ -147,7 +159,10 @@ const copy = {
     freePrice: '$0',
     freeItems: ['Full tracking: cards, debts, goals and subscriptions', 'Receipt scanner: 2/day, 20/month', '1 AI insight per day', 'Export your data, always'],
     proName: 'Pro',
-    proPrice: 'Launch price to be announced',
+    proPrice: '$7.99/mo · $59/yr',
+    founderName: 'Founder',
+    founderPrice: '$4.99/mo for life',
+    founderItems: ['Everything in Pro, at this price forever', 'For the first 100 or until January 31, 2027', 'Whichever comes first ends the offer'],
     proItems: ['Scanner 10/day, no monthly cap', 'AI chat in every section, 10/day', 'Advance due-date warnings', 'PDF reports and comparisons'],
     betaNote: 'During the closed beta, the 10 testers use everything free and tell us what works and what does not.',
     faqTitle: 'Straight answers',
@@ -170,6 +185,10 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen bg-[#081426] text-white">
+      {/* Banda de fundador: naranja de contraste sobre navy */}
+      <div className="bg-orange-500 px-4 py-2.5 text-center text-sm font-bold text-white sm:text-base">
+        {c.founderBand(foundersLeft())}
+      </div>
       <header className="border-b border-white/10">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
           <div>
@@ -272,7 +291,7 @@ export default function Landing() {
       {/* Planes */}
       <section className="mx-auto max-w-6xl px-5 pb-20">
         <h2 className="text-center text-3xl font-bold sm:text-4xl">{c.plansTitle}</h2>
-        <div className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2">
+        <div className="mx-auto mt-12 grid max-w-5xl gap-6 md:grid-cols-3">
           <article className="rounded-3xl border border-white/10 bg-[#0e2140] p-8">
             <h3 className="text-xl font-bold">{c.freeName}</h3>
             <p className="mt-3 text-4xl font-extrabold">{c.freePrice}</p>
@@ -285,6 +304,13 @@ export default function Landing() {
             <p className="mt-3 text-2xl font-extrabold">{c.proPrice}</p>
             <ul className="mt-6 space-y-3 text-slate-300">
               {c.proItems.map((i) => <li key={i}>✅ {i}</li>)}
+            </ul>
+          </article>
+          <article className="rounded-3xl border-2 border-orange-500 bg-orange-500/10 p-8">
+            <h3 className="text-xl font-bold text-orange-400">🔥 {c.founderName}</h3>
+            <p className="mt-3 text-2xl font-extrabold">{c.founderPrice}</p>
+            <ul className="mt-6 space-y-3 text-slate-200">
+              {c.founderItems.map((i) => <li key={i}>✅ {i}</li>)}
             </ul>
           </article>
         </div>
