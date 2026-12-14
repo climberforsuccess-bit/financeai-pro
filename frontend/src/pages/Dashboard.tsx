@@ -36,6 +36,11 @@ export default function Dashboard() {
       try {
         setError(null)
         await apiClient.post('/api/subscriptions/process-due', {}).catch(() => {})
+        // Correo de bienvenida: una vez por sesión, sin bloquear ni UI.
+        if (!sessionStorage.getItem('welcome-checked')) {
+          sessionStorage.setItem('welcome-checked', '1')
+          apiClient.post('/api/welcome', {}).catch(() => {})
+        }
         const response = await apiClient.get('/api/dashboard')
         const dash = response.data.data
         // Engine 4: mínimos reales + ingresos del mes en curso
