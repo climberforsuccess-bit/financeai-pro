@@ -8,26 +8,46 @@ import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
 import Landing from './pages/Landing'
 import { Privacy, Terms } from './pages/Legal'
-import Dashboard from './pages/Dashboard'
-import Transactions from './pages/Transactions'
-import Debts from './pages/Debts'
-import Goals from './pages/Goals'
-import Cards from './pages/Cards'
-import Subscriptions from './pages/Subscriptions'
-import Reports from './pages/Reports'
-import AIAssistant from './pages/AIAssistant'
-import Settings from './pages/Settings'
-import Admin from './pages/Admin'
-import { useEffect } from 'react'
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Transactions = lazy(() => import('./pages/Transactions'))
+const Debts = lazy(() => import('./pages/Debts'))
+const Goals = lazy(() => import('./pages/Goals'))
+const Cards = lazy(() => import('./pages/Cards'))
+const Subscriptions = lazy(() => import('./pages/Subscriptions'))
+const Reports = lazy(() => import('./pages/Reports'))
+const AIAssistant = lazy(() => import('./pages/AIAssistant'))
+const Settings = lazy(() => import('./pages/Settings'))
+const Admin = lazy(() => import('./pages/Admin'))
+import { useEffect, Suspense, lazy } from 'react'
+import ErrorBoundary from './components/ErrorBoundary'
 
 const queryClient = new QueryClient()
+
+function SectionFallback() {
+  const es = (localStorage.getItem('language') || 'es') === 'es'
+  return (
+    <div className="p-8 flex items-center justify-center">
+      <div className="text-center">
+        <div className="h-10 w-10 border-4 border-cyan-200 border-t-cyan-500 rounded-full animate-spin mx-auto mb-3"></div>
+        <p className="text-slate-300">{es ? 'Cargando...' : 'Loading...'}</p>
+      </div>
+    </div>
+  )
+}
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, session, needsLegalAcceptance } = useAuthStore()
   if (!user && !session) return <Navigate to="/login" />
   // Entró con Google sin aceptación legal guardada: una vez, antes de usar la app.
   if (needsLegalAcceptance) return <LegalAcceptance />
-  return <Layout>{children}</Layout>
+  // Error boundary por sección: un fallo nunca deja la pantalla negra.
+  return (
+    <Layout>
+      <ErrorBoundary resetKey={window.location.pathname}>
+        <Suspense fallback={<SectionFallback />}>{children}</Suspense>
+      </ErrorBoundary>
+    </Layout>
+  )
 }
 
 export default function App() {

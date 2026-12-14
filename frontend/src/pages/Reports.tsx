@@ -51,6 +51,7 @@ export default function Reports() {
   const [debts, setDebts] = useState<any[]>([])
   const [cards, setCards] = useState<any[]>([])
   const [generatingReport, setGeneratingReport] = useState(false)
+  const [savedPoint, setSavedPoint] = useState(false)
   const [dlMonth, setDlMonth] = useState(new Date().getMonth() + 1)
   const [dlYear, setDlYear] = useState(new Date().getFullYear())
   const [dlWholeYear, setDlWholeYear] = useState(false)
@@ -115,12 +116,17 @@ export default function Reports() {
     try {
       setGeneratingReport(true)
       setError(null)
-      const response = await apiClient.post('/api/reports/generate', { report_type: 'monthly' })
+      const response = await apiClient.post('/api/reports/generate', { report_type: 'monthly' }, { timeout: 45000 })
       // El backend responde { report }, no { data }: se aceptan ambas.
       const newReport = response.data.report || response.data.data
-      if (newReport) setReports([newReport, ...reports])
+      if (newReport) setReports(prev => [newReport, ...prev.filter(r => r.id !== newReport.id)])
+      setSavedPoint(true)
+      setTimeout(() => setSavedPoint(false), 4000)
     } catch (err: any) {
-      setError(err.response?.data?.error || err.message)
+      setError(err.code === 'ECONNABORTED'
+        ? (es ? 'El servidor tardó demasiado. Tu punto de hoy ya se ve arriba; reintenta guardar en un momento.'
+              : 'The server took too long. Today\u2019s point already shows above; try saving again in a moment.')
+        : (err.response?.data?.error || err.message))
     } finally {
       setGeneratingReport(false)
     }
@@ -235,7 +241,15 @@ export default function Reports() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(reports.map(r => [r.period_start, r.net_worth, r.created_at])), netWorthToday, monthKey, es])
 
-  const latestInsights = reports.find(r => r.ai_insights?.summary)?.ai_insights
+  // Reportes viejos pueden traer ai_insights con otra forma: se sanea
+  // antes de renderizar. Renderizar un objeto tumbaba la pantalla entera.
+  const rawInsights: any = reports.find(r => r.ai_insights && typeof (r.ai_insights as any).summary === 'string')?.ai_insights
+  const latestInsights = rawInsights ? {
+    summary: String(rawInsights.summary),
+    recommendations: Array.isArray(rawInsights.recommendations)
+      ? rawInsights.recommendations.filter((r: any) => typeof r === 'string')
+      : [],
+  } : null
 
   // ---------- Descarga por mes o año (intacta, fechas locales) ----------
   const downloadPeriodReport = async () => {
@@ -446,8 +460,10 @@ export default function Reports() {
             className="px-4 py-2 bg-cyan-300 text-[#081426] text-sm font-bold rounded-lg hover:bg-cyan-200 transition disabled:opacity-50"
           >
             {generatingReport
-              ? (es ? 'Guardando...' : 'Saving...')
-              : (es ? 'Guardar punto de este mes' : 'Save this month\u2019s point')}
+              ? (es ? '⏳ Guardando...' : '⏳ Saving...')
+              : savedPoint
+                ? (es ? '✅ Punto guardado' : '✅ Point saved')
+                : (es ? 'Guardar punto de este mes' : 'Save this month\u2019s point')}
           </button>
         </div>
         <p className="text-slate-400 text-sm mb-4">
@@ -488,8 +504,8 @@ export default function Reports() {
                   data={Object.entries(catNow).map(([cat, value]) => ({ name: catLabel(cat), value }))}
                   cx="50%" cy="50%" innerRadius={55} outerRadius={95} paddingAngle={2} dataKey="value"
                 >
-                  {['#22d3ee', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6', '#F97316'].map((color, idx) => (
-                    <Cell key={`cell-${idx}`} fill={color} />
+                  {Object.keys(catNow).map((cat, idx) => (
+                    <Cell key={`cell-${cat}`} fill={['#22d3ee', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#14B8A6', '#F97316'][idx % 8]} />
                   ))}
                 </Pie>
                 <Tooltip formatter={(value: any) => money(Number(value ?? 0))} />
@@ -552,7 +568,7 @@ export default function Reports() {
           <p className="text-slate-200 leading-relaxed">{latestInsights.summary}</p>
           {latestInsights.recommendations?.length > 0 && (
             <ul className="space-y-2 mt-4">
-              {latestInsights.recommendations.map((rec, idx) => (
+              {latestInsights.recommendations.map((rec: string, idx: number) => (
                 <li key={idx} className="flex gap-3 text-slate-300">
                   <span className="text-emerald-400 font-bold">✓</span>
                   <span>{rec}</span>

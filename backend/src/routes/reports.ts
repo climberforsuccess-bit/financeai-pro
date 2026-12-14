@@ -68,23 +68,28 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
 
     console.log(`📅 Period: ${periodStartStr} to ${periodEndStr}`)
 
-    // Fetch debts
-    const { data: debts, error: debtsError } = await supabase
-      .from('debts')
-      .select('*')
-      .eq('profile_id', profileId)
+    // Mes anterior real para comparación (se calcula antes para
+    // pedir todo en paralelo: una espera, no seis en serie).
+    const prev = new Date(Date.UTC(ty, tm - 2, 1))
+    const py = prev.getUTCFullYear(), pm = prev.getUTCMonth() + 1
+    const prevLast = new Date(Date.UTC(py, pm, 0)).getUTCDate()
+    const prevStartStr = `${py}-${String(pm).padStart(2, '0')}-01`
+    const prevEndStr = `${py}-${String(pm).padStart(2, '0')}-${String(prevLast).padStart(2, '0')}`
 
-    if (debtsError) throw debtsError
-
-    // Fetch transactions for period
-    const { data: transactions, error: transError } = await supabase
-      .from('transactions')
-      .select('*')
-      .eq('profile_id', profileId)
-      .gte('date', periodStartStr)
-      .lte('date', periodEndStr)
-
-    if (transError) throw transError
+    const [debtsRes, transRes, assetsRes, prevRes] = await Promise.all([
+      supabase.from('debts').select('*').eq('profile_id', profileId),
+      supabase.from('transactions').select('*').eq('profile_id', profileId)
+        .gte('date', periodStartStr).lte('date', periodEndStr),
+      supabase.from('assets').select('amount').eq('profile_id', profileId),
+      supabase.from('transactions').select('type, amount').eq('profile_id', profileId)
+        .gte('date', prevStartStr).lte('date', prevEndStr),
+    ])
+    if (debtsRes.error) throw debtsRes.error
+    if (transRes.error) throw transRes.error
+    const debts = debtsRes.data
+    const transactions = transRes.data
+    const assets = assetsRes.data
+    const prevTx = prevRes.data
 
     console.log(`   Found ${debts?.length || 0} debts and ${transactions?.length || 0} transactions in period`)
 
@@ -94,10 +99,6 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
     const totalIncome = (transactions || []).filter((t: any) => t.type === 'income').reduce((sum: number, t: any) => sum + (t.amount || 0), 0)
     // Patrimonio neto real: activos registrados - deuda total.
     // Sin activos no hay patrimonio que mostrar (la UI enseña la deuda).
-    const { data: assets } = await supabase
-      .from('assets')
-      .select('amount')
-      .eq('profile_id', profileId)
     const totalAssets = (assets || []).reduce((sum: number, a: any) => sum + (Number(a.amount) || 0), 0)
     const hasAssets = (assets || []).length > 0
     const netWorth = totalAssets - totalDebt
@@ -150,18 +151,6 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
 
     if (saveError) throw saveError
 
-    // Mes anterior real para comparación
-    const prev = new Date(Date.UTC(ty, tm - 2, 1))
-    const py = prev.getUTCFullYear(), pm = prev.getUTCMonth() + 1
-    const prevLast = new Date(Date.UTC(py, pm, 0)).getUTCDate()
-    const prevStartStr = `${py}-${String(pm).padStart(2, '0')}-01`
-    const prevEndStr = `${py}-${String(pm).padStart(2, '0')}-${String(prevLast).padStart(2, '0')}`
-    const { data: prevTx } = await supabase
-      .from('transactions')
-      .select('*')
-      .eq('profile_id', profileId)
-      .gte('date', prevStartStr)
-      .lte('date', prevEndStr)
     const previousTotalExpenses = (prevTx || [])
       .filter((t: any) => t.type === 'expense')
       .reduce((sum: number, t: any) => sum + (t.amount || 0), 0)

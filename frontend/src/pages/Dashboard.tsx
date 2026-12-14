@@ -34,14 +34,15 @@ export default function Dashboard() {
           sessionStorage.setItem('welcome-checked', '1')
           apiClient.post('/api/welcome', {}).catch(() => {})
         }
-        const response = await apiClient.get('/api/dashboard')
+        // Las cuatro lecturas en paralelo: una sola espera, no dos.
+        const [response, debtsRes, txRes, cardsRes] = await Promise.all([
+          apiClient.get('/api/dashboard'),
+          apiClient.get('/api/debts').catch(() => ({ data: { data: [] } })),
+          apiClient.get('/api/transactions').catch(() => ({ data: { data: [] } })),
+          apiClient.get('/api/cards').catch(() => ({ data: { data: [] } })),
+        ])
         const dash = response.data.data
         try {
-          const [debtsRes, txRes, cardsRes] = await Promise.all([
-            apiClient.get('/api/debts'),
-            apiClient.get('/api/transactions'),
-            apiClient.get('/api/cards').catch(() => ({ data: { data: [] } })),
-          ])
           dash.allCards = cardsRes.data.data || []
           dash.allDebts = debtsRes.data.data || []
           const now = new Date()
