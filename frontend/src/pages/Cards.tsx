@@ -4,6 +4,8 @@ import { useLanguage } from '../context/LanguageContext'
 import CardModal from '../components/CardModal'
 import apiClient from '../services/apiClient'
 import { upcomingDues, cardDueInfo, cardStatementInfo } from '../lib/cardDue'
+import AIChatBox from '../components/AIChatBox'
+import { X } from 'lucide-react'
 
 interface Card {
   id: string
@@ -37,16 +39,6 @@ const CARD_COLORS = {
 
 const colorList = Object.values(CARD_COLORS)
 
-const getTextColor = (hexColor: string): string => {
-  const hex = hexColor.replace('#', '')
-  const r = parseInt(hex.substring(0, 2), 16)
-  const g = parseInt(hex.substring(2, 4), 16)
-  const b = parseInt(hex.substring(4, 6), 16)
-  
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-  return luminance > 0.5 ? '#000000' : '#FFFFFF'
-}
-
 const getUtilizationColor = (utilization: number) => {
   if (utilization < 30) return '#22C55E'
   if (utilization <= 50) return '#F59E0B'
@@ -63,6 +55,11 @@ export default function Cards() {
   const [editingCard, setEditingCard] = useState<Card | null>(null)
   const [saving, setSaving] = useState(false)
   const [activeTab, setActiveTab] = useState<'all' | 'credit' | 'debit'>('all')
+  const [flipped, setFlipped] = useState<Record<string, boolean>>({})
+  const [payCard, setPayCard] = useState<Card | null>(null)
+  const [payAmount, setPayAmount] = useState('')
+  const [paying, setPaying] = useState(false)
+  const [aiCard, setAiCard] = useState<Card | null>(null)
 
   useEffect(() => {
     if (!session?.access_token) return
@@ -132,6 +129,25 @@ export default function Cards() {
   const handleAddCard = () => {
     setEditingCard(null)
     setShowModal(true)
+  }
+
+  const handlePayCard = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!payCard) return
+    const amount = parseFloat(payAmount)
+    if (!amount || amount <= 0) { setError(language === 'es' ? 'Escribe un monto de pago válido.' : 'Enter a valid payment amount.'); return }
+    if (amount > (Number(payCard.balance) || 0)) { setError(language === 'es' ? 'El pago no puede ser mayor que el saldo actual.' : 'The payment cannot be greater than the current balance.'); return }
+    setPaying(true); setError(null)
+    try {
+      await apiClient.post('/api/transactions', {
+        amount, category: 'debt',
+        description: language === 'es' ? `Pago ${payCard.name}` : `Payment ${payCard.name}`,
+        date: new Date().toISOString().slice(0, 10), type: 'expense',
+        payment_method: 'card_payment', card_id: payCard.id,
+      })
+      setPayCard(null); setPayAmount(''); await loadCards()
+    } catch (err: any) { setError(err.response?.data?.error || err.message || 'Error') }
+    finally { setPaying(false) }
   }
 
   const filteredCards = cards.filter((card) => {
@@ -314,141 +330,106 @@ export default function Cards() {
         {filteredCards.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredCards.map((card) => {
-              const isCredit = card.card_type === 'credit'
-              const utilization = isCredit ? Math.min((card.balance / card.limit_amount) * 100, 100) : 0
+              const isCredit = (card.card_type || 'credit') === 'credit'
+              const balance = Number(card.balance) || 0
+              const limit = Number(card.limit_amount) || 0
+              const apr = Number(card.apr) || 0
+              const utilization = isCredit && limit > 0 ? Math.min((balance / limit) * 100, 100) : 0
               const utilizationColor = getUtilizationColor(utilization)
-              const textColor = getTextColor(card.color || '#3B82F6')
-              
+              const isFlipped = !!flipped[card.id]
+              const due = card.due_day ? cardDueInfo(Number(card.due_day)) : null
+              const statement = cardStatementInfo(card)
+              const fmt = (d: Date) => d.toLocaleDateString(language === 'es' ? 'es-US' : 'en-US', { day: 'numeric', month: 'long' })
+              const urgentLine = (() => {
+                if (due?.overdue) return language === 'es' ? `⚠️ Venció hace ${Math.abs(due.daysLeft)} día(s) · mínimo $${(Number(card.minimum_payment) || 0).toFixed(2)}` : `⚠️ Overdue by ${Math.abs(due.daysLeft)} day(s) · minimum $${(Number(card.minimum_payment) || 0).toFixed(2)}`
+                if (statement && (!due || statement.daysLeft < due.daysLeft)) return language === 'es' ? `Corte${statement.estimated ? ' estimado' : ''} en ${statement.daysLeft} día(s) · ${fmt(statement.date)}` : `Statement closing${statement.estimated ? ' (estimated)' : ''} in ${statement.daysLeft} day(s) · ${fmt(statement.date)}`
+                if (due) return language === 'es' ? `Vence en ${due.daysLeft} día(s) · mínimo $${(Number(card.minimum_payment) || 0).toFixed(2)}` : `Due in ${due.daysLeft} day(s) · minimum $${(Number(card.minimum_payment) || 0).toFixed(2)}`
+                return `APR ${apr.toFixed(2)}%`
+              })()
+              const toggle = () => setFlipped((f) => ({ ...f, [card.id]: !f[card.id] }))
+              const face = "absolute inset-0 rounded-2xl p-6 flex flex-col justify-between shadow-lg overflow-hidden [backface-visibility:hidden]"
               return (
-                <div
-                  key={card.id}
-                  className={`rounded-2xl p-6 flex flex-col justify-between shadow-lg transition hover:shadow-xl relative overflow-hidden group ${
-                    isCredit ? 'min-h-72' : 'h-56'
-                  }`}
-                  style={{ backgroundColor: card.color }}
-                >
-                  <div className="absolute inset-0 opacity-10 bg-gradient-to-br from-white to-black" />
-
-                  <div className="relative z-10" style={{ color: textColor }}>
-                    <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <p className="text-xs opacity-75 uppercase font-bold tracking-wide">
-                          {card.bank}
-                        </p>
-                        <p className="text-xs opacity-60 mt-1">
-                          {isCredit ? 'Credit' : 'Debit'} Card
-                        </p>
+                <div key={card.id} className="h-80 [perspective:1200px]">
+                  <div
+                    role="button" tabIndex={0}
+                    aria-label={language === 'es' ? `Tarjeta ${card.name}. Toca para ${isFlipped ? 'ver el frente' : 'ver el detalle'}` : `Card ${card.name}. Tap to ${isFlipped ? 'see the front' : 'see details'}`}
+                    aria-pressed={isFlipped}
+                    onClick={toggle}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle() } }}
+                    className="relative w-full h-full cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 rounded-2xl transition-transform duration-700 [transform-style:preserve-3d]"
+                    style={{ transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
+                  >
+                    {/* FRENTE */}
+                    <div className={face} style={{ background: 'linear-gradient(135deg,#081426 0%,#0e2140 65%,#123a6b 100%)' }}>
+                      <div className="absolute -right-10 -top-10 w-44 h-44 rounded-full bg-cyan-300/10" />
+                      <div className="absolute -left-16 -bottom-20 w-52 h-52 rounded-full bg-cyan-300/5" />
+                      <div className="relative flex justify-between items-start">
+                        <div>
+                          <p className="text-xs uppercase font-bold tracking-widest text-cyan-200/80">{card.bank}</p>
+                          <p className="text-xl font-bold text-white mt-1">{card.name}</p>
+                          {card.last_four && <p className="text-sm tracking-[0.3em] text-slate-300 mt-1">•••• {card.last_four}</p>}
+                        </div>
+                        <span className="text-[11px] font-bold uppercase tracking-wide bg-cyan-300/15 text-cyan-200 border border-cyan-300/30 rounded-full px-2 py-1">
+                          {isCredit ? (language === 'es' ? 'Crédito' : 'Credit') : (language === 'es' ? 'Débito' : 'Debit')}
+                        </span>
+                      </div>
+                      <div className="relative flex items-end justify-between gap-4">
+                        <div>
+                          <p className="text-xs uppercase font-bold text-slate-400">{language === 'es' ? 'Saldo' : 'Balance'}</p>
+                          <p className="text-4xl font-bold text-white">${balance.toFixed(2)}</p>
+                          <p className="text-sm text-amber-300 font-semibold mt-2">{urgentLine}</p>
+                          <p className="text-[11px] text-slate-500 mt-2">{language === 'es' ? 'Toca para ver el detalle ↻' : 'Tap to see details ↻'}</p>
+                        </div>
+                        {isCredit && (
+                          <div className="relative w-24 h-24 shrink-0">
+                            <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                              <circle cx="50" cy="50" r="40" fill="none" stroke="#ffffff" strokeWidth="6" opacity="0.15" />
+                              <circle cx="50" cy="50" r="40" fill="none" stroke={utilizationColor} strokeWidth="6"
+                                strokeDasharray={`${2 * Math.PI * 40}`}
+                                strokeDashoffset={`${2 * Math.PI * 40 * (1 - utilization / 100)}`}
+                                strokeLinecap="round" style={{ transition: 'stroke-dashoffset 0.3s ease' }} />
+                            </svg>
+                            <div className="absolute inset-0 flex flex-col items-center justify-center">
+                              <span className="text-lg font-bold" style={{ color: utilizationColor }}>{utilization.toFixed(0)}%</span>
+                              <span className="text-[9px] uppercase text-slate-400">{language === 'es' ? 'uso' : 'used'}</span>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
-
-                    <p className="text-2xl font-bold mb-1">{card.name}</p>
-                    <p className="text-lg font-light tracking-widest opacity-90">
-                      •••• {card.last_four}
-                    </p>
-                  </div>
-
-                  {isCredit ? (
-                    <>
-                      <div className="relative z-10 grid grid-cols-3 gap-2 text-sm mb-6" style={{ color: textColor }}>
-                        <div className="flex flex-col">
-                          <p className="text-xs opacity-75 uppercase font-bold">Balance</p>
-                          <p className="font-semibold">${card.balance?.toFixed(0) || '0'}</p>
+                    {/* REVERSO */}
+                    <div className={`${face} [transform:rotateY(180deg)]`} style={{ background: 'linear-gradient(135deg,#0e2140 0%,#081426 100%)' }}>
+                      <div className="relative">
+                        <p className="text-xs uppercase font-bold tracking-widest text-cyan-200/80">{card.name}</p>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-3 mt-4 text-sm">
+                          <div><p className="text-[11px] uppercase text-slate-400">APR</p><p className="font-bold text-white">{apr.toFixed(2)}%</p></div>
+                          <div><p className="text-[11px] uppercase text-slate-400">{language === 'es' ? 'Interés est./mes' : 'Est. interest/mo'}</p><p className="font-bold text-orange-300">${(balance * apr / 1200).toFixed(2)}</p></div>
+                          <div><p className="text-[11px] uppercase text-slate-400">{language === 'es' ? 'Límite' : 'Limit'}</p><p className="font-bold text-white">${limit.toFixed(2)}</p></div>
+                          <div><p className="text-[11px] uppercase text-slate-400">{language === 'es' ? 'Disponible' : 'Available'}</p><p className="font-bold text-green-300">${Math.max(0, limit - balance).toFixed(2)}</p></div>
                         </div>
-                        <div className="flex flex-col">
-                          <p className="text-xs opacity-75 uppercase font-bold">Limit</p>
-                          <p className="font-semibold">${card.limit_amount?.toFixed(0) || '0'}</p>
-                        </div>
-                        <div className="flex flex-col">
-                          <p className="text-xs opacity-75 uppercase font-bold">APR</p>
-                          <p className="font-semibold">{card.apr?.toFixed(2) || '0'}%</p>
+                        <div className="mt-4 space-y-1.5 text-xs text-slate-300">
+                          {statement && <p><b className="text-white">{language === 'es' ? 'Corte' : 'Statement closing'}{statement.estimated ? (language === 'es' ? ' estimado' : ' (estimated)') : ''}: {fmt(statement.date)}</b> — {language === 'es' ? 'paga antes para que reporten menos saldo' : 'pay before it so a lower balance gets reported'}</p>}
+                          {due && <p><b className="text-white">{language === 'es' ? 'Vencimiento' : 'Due date'}: {fmt(due.date)}</b> — {language === 'es' ? 'paga antes para evitar el cargo por pago tarde' : 'pay before it to avoid the late fee'}</p>}
+                          {!due && isCredit && <p className="text-slate-400">{language === 'es' ? 'Sin día de vencimiento: edita la tarjeta y añádelo para ver corte, vencimiento y avisos.' : 'No due day yet: edit the card and add it to see closing, due date and alerts.'}</p>}
                         </div>
                       </div>
-
-                      <div className="relative z-10 flex flex-col items-center justify-center">
-                        <div className="relative w-24 h-24">
-                          <svg
-                            className="w-full h-full transform -rotate-90"
-                            viewBox="0 0 100 100"
-                          >
-                            <circle
-                              cx="50"
-                              cy="50"
-                              r="40"
-                              fill="none"
-                              stroke={textColor}
-                              strokeWidth="3"
-                              opacity="0.2"
-                            />
-                            <circle
-                              cx="50"
-                              cy="50"
-                              r="40"
-                              fill="none"
-                              stroke={utilizationColor}
-                              strokeWidth="3"
-                              strokeDasharray={`${2 * Math.PI * 40}`}
-                              strokeDashoffset={`${
-                                2 * Math.PI * 40 * (1 - Math.min(utilization, 100) / 100)
-                              }`}
-                              strokeLinecap="round"
-                              style={{ transition: 'stroke-dashoffset 0.3s ease' }}
-                            />
-                          </svg>
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <span
-                              className="text-xl font-bold"
-                              style={{ color: utilizationColor }}
-                            >
-                              {utilization.toFixed(0)}%
-                            </span>
-                          </div>
-                        </div>
-                        <p className="text-xs mt-2 opacity-90" style={{ color: textColor }}>
-                          {language === 'es' ? 'Utilización' : 'Utilization'} {utilization.toFixed(1)}% ·{' '}
-                          {language === 'es' ? 'Interés est.' : 'Est. interest'} ${((Number(card.balance) || 0) * (Number(card.apr) || 0) / 1200).toFixed(2)}/{language === 'es' ? 'mes' : 'mo'}
-                        </p>
+                      <div className="relative grid grid-cols-2 gap-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                        {isCredit && balance > 0 && (
+                          <button onClick={() => { setPayCard(card); setPayAmount(String(Number(card.minimum_payment) || '')) }} className="bg-cyan-300 hover:bg-cyan-200 text-[#081426] px-3 py-2 rounded-lg text-sm font-bold transition">
+                            {language === 'es' ? 'Registrar pago' : 'Record payment'}
+                          </button>
+                        )}
+                        <button onClick={() => setAiCard(card)} className="bg-amber-400 hover:bg-amber-300 text-[#081426] px-3 py-2 rounded-lg text-sm font-bold transition">
+                          {language === 'es' ? 'Preguntar IA' : 'Ask AI'}
+                        </button>
+                        <button onClick={() => handleEditCard(card)} className="bg-white/10 hover:bg-white/20 text-white px-3 py-2 rounded-lg text-sm font-medium transition">
+                          {language === 'es' ? 'Editar' : 'Edit'}
+                        </button>
+                        <button onClick={() => handleDeleteCard(card.id)} className="bg-red-600/70 hover:bg-red-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition">
+                          {language === 'es' ? 'Eliminar' : 'Delete'}
+                        </button>
                       </div>
-
-                      {card.due_day && (() => {
-                        const due = cardDueInfo(Number(card.due_day))
-                        const statement = cardStatementInfo(card)
-                        const fmt = (d: Date) => d.toLocaleDateString(language === 'es' ? 'es-US' : 'en-US', { day: 'numeric', month: 'long' })
-                        return (
-                          <div className="relative z-10 mt-4 mb-10 space-y-1 text-xs" style={{ color: textColor }}>
-                            {statement && (
-                              <p className="opacity-90">
-                                <b>{language === 'es' ? 'Corte' : 'Statement closing'}{statement.estimated ? (language === 'es' ? ' estimado' : ' (estimated)') : ''}: {fmt(statement.date)}</b>
-                                {' — '}{language === 'es' ? 'paga antes para que reporten menos saldo' : 'pay before it so a lower balance gets reported'}
-                              </p>
-                            )}
-                            <p className="opacity-90">
-                              <b>{language === 'es' ? 'Vencimiento' : 'Due date'}: {fmt(due.date)}</b>
-                              {' — '}{language === 'es' ? 'paga antes para evitar el cargo por pago tarde' : 'pay before it to avoid the late fee'}
-                            </p>
-                          </div>
-                        )
-                      })()}
-                    </>
-                  ) : (
-                    <div className="relative z-10 flex flex-col text-center" style={{ color: textColor }}>
-                      <p className="text-xs opacity-75 uppercase font-bold mb-2">Balance</p>
-                      <p className="text-3xl font-bold">${card.balance?.toFixed(0) || '0'}</p>
                     </div>
-                  )}
-
-                  <div className="flex gap-2 absolute bottom-6 left-6 right-6 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button
-                      onClick={() => handleEditCard(card)}
-                      className="flex-1 bg-[#0e2140]/30 hover:bg-[#0e2140]/40 backdrop-blur text-white px-3 py-2 rounded-lg text-sm font-medium transition"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => handleDeleteCard(card.id)}
-                      className="flex-1 bg-red-600/70 hover:bg-red-600 text-white px-3 py-2 rounded-lg text-sm font-medium transition"
-                    >
-                      Delete
-                    </button>
                   </div>
                 </div>
               )
@@ -463,6 +444,36 @@ export default function Cards() {
             >
               + {t('cards.addCard')}
             </button>
+          </div>
+        )}
+
+        {payCard && (
+          <div className="fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setPayCard(null)}>
+            <form onSubmit={handlePayCard} onClick={(e) => e.stopPropagation()} className="bg-[#0e2140] w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6 shadow-xl">
+              <h2 className="text-lg font-bold text-white mb-1">{language === 'es' ? `Registrar pago — ${payCard.name}` : `Record payment — ${payCard.name}`}</h2>
+              <p className="text-sm text-slate-400 mb-4">{language === 'es' ? 'Saldo actual' : 'Current balance'}: ${(Number(payCard.balance) || 0).toFixed(2)}</p>
+              <label className="block text-sm text-slate-300 mb-1">{language === 'es' ? 'Monto del pago' : 'Payment amount'}</label>
+              <input type="number" step="0.01" min="0" autoFocus value={payAmount} onChange={(e) => setPayAmount(e.target.value)} className="w-full bg-[#081426] border border-white/15 rounded-lg px-3 py-2 text-white mb-4" />
+              <div className="flex gap-2">
+                <button type="submit" disabled={paying} className="flex-1 bg-cyan-300 hover:bg-cyan-200 text-[#081426] px-4 py-2 rounded-lg font-bold transition disabled:opacity-50">{paying ? (language === 'es' ? 'Guardando…' : 'Saving…') : (language === 'es' ? 'Guardar pago' : 'Save payment')}</button>
+                <button type="button" onClick={() => setPayCard(null)} className="flex-1 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-lg font-medium transition">{language === 'es' ? 'Cancelar' : 'Cancel'}</button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {aiCard && (
+          <div className="fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setAiCard(null)}>
+            <div onClick={(e) => e.stopPropagation()} className="bg-[#0e2140] w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-xl p-5 max-h-[88vh] overflow-y-auto">
+              <div className="flex items-start justify-between gap-3 mb-1">
+                <h2 className="text-lg font-bold text-white">{language === 'es' ? `IA sobre ${aiCard.name}` : `AI about ${aiCard.name}`}</h2>
+                <button onClick={() => setAiCard(null)} aria-label={language === 'es' ? 'Cerrar' : 'Close'} className="p-1.5 text-slate-300 hover:text-white"><X size={20} /></button>
+              </div>
+              <p className="text-sm text-slate-400 mb-4">{language === 'es' ? 'Responde con los datos reales de tu cuenta, sin inventar cifras.' : 'Answers with your real account data, never inventing figures.'}</p>
+              <AIChatBox key={aiCard.id} section="cards" compact suggested={language === 'es'
+                ? [`¿Cuánto interés me cuesta ${aiCard.name} al mes?`, `¿Me conviene usar ${aiCard.name} para una compra?`, '¿Cuál tarjeta tiene menor interés?']
+                : [`How much interest does ${aiCard.name} cost me monthly?`, `Should I use ${aiCard.name} for a purchase?`, 'Which card has the lowest interest?']} />
+            </div>
           </div>
         )}
       </div>
