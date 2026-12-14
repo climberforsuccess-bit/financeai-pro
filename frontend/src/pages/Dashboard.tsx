@@ -7,11 +7,14 @@ import { Link } from 'react-router-dom'
 import { upcomingDues } from '../lib/cardDue'
 import { useFreedMinimumChoice } from '../lib/freedMinimum'
 import { reminderDue, useGoalReminders } from '../lib/goalReminders'
+import Onboarding, { markOnboarding, onboardingDismissed } from '../components/Onboarding'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 export default function Dashboard() {
-  const { session } = useAuthStore()
+  const { session, user } = useAuthStore()
+  const [onbState, setOnbState] = useState<'auto' | 'open' | 'closed'>('auto')
+  const [refreshKey, setRefreshKey] = useState(0)
   const { t, language } = useLanguage()
   const es = language === 'es'
   const [loading, setLoading] = useState(true)
@@ -54,7 +57,7 @@ export default function Dashboard() {
       } finally { setLoading(false) }
     }
     loadDashboard()
-  }, [session?.access_token, t])
+  }, [session?.access_token, t, refreshKey])
 
   if (loading) return <div className="p-8">{t('dashboard.loading')}</div>
   if (error) return <div className="p-8 text-red-600">{t('dashboard.error')}: {error}</div>
@@ -63,6 +66,12 @@ export default function Dashboard() {
   const { lastTransactions = [], subscriptions = [] } = data
   const debts: any[] = data.allDebts || []
   const cards: any[] = (data.allCards || []).filter((c: any) => c.card_type !== 'debit')
+
+  // Onboarding: solo usuario nuevo sin tarjetas ni deudas, y solo si no
+  // lo saltó o completó antes en este dispositivo. Nunca bloquea.
+  const hasAnyData = (data.allCards || []).length > 0 || debts.length > 0
+  const showOnboarding = onbState === 'open' ||
+    (onbState === 'auto' && !hasAnyData && !onboardingDismissed(user?.id))
 
   // Deuda total real: deudas manuales + saldos de tarjetas de crédito.
   const items = [
@@ -157,12 +166,28 @@ export default function Dashboard() {
         <LanguageToggle />
       </div>
 
+      {showOnboarding && (
+        <Onboarding
+          onSkip={() => { markOnboarding(user?.id, 'skipped'); setOnbState('closed') }}
+          onDone={() => {
+            markOnboarding(user?.id, 'done'); setOnbState('closed')
+            setLoading(true); setRefreshKey(k => k + 1)
+          }}
+        />
+      )}
+
       {/* 1. HÉROE */}
       <div className="rounded-2xl p-6 sm:p-8 mb-6 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-cyan-300/30">
         {items.length === 0 ? (
           <>
             <p className="text-3xl sm:text-4xl font-bold text-green-400">{es ? '🎉 Sin deudas registradas' : '🎉 No debts on record'}</p>
             <p className="text-slate-300 mt-2">{es ? 'Si tienes alguna deuda o tarjeta con saldo, regístrala y aquí verás tu fecha libre de deuda.' : 'If you have any debt or card balance, log it and your debt-free date will show here.'}</p>
+            {!showOnboarding && !hasAnyData && (
+              <button type="button" onClick={() => setOnbState('open')}
+                className="mt-4 bg-amber-400 text-slate-900 font-bold px-5 py-3 rounded-xl">
+                {es ? 'Empezar en 2 minutos' : 'Start in 2 minutes'}
+              </button>
+            )}
           </>
         ) : freeDate ? (
           <>
