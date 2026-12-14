@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express'
 import { processDueSubscriptions } from './subscriptions.js'
 import { processRetentionEmails } from '../services/retention.js'
+import { processCardDueAlerts } from '../services/cardDueAlerts.js'
 
 const router = Router()
 
@@ -43,5 +44,24 @@ async function retentionHandler(req: Request, res: Response) {
 
 router.get('/retention-emails', retentionHandler)
 router.post('/retention-emails', retentionHandler)
+
+async function cardDueHandler(req: Request, res: Response) {
+  const secret = process.env.CRON_SECRET
+  if (!secret) return res.status(503).json({ error: 'not-configured' })
+  if (req.headers.authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ error: 'Unauthorized' })
+  }
+  try {
+    const result = await processCardDueAlerts()
+    if (!result.configured) return res.status(503).json({ error: 'not-configured' })
+    res.json({ success: true, ...result })
+  } catch (error: any) {
+    console.error('Cron card due alerts error:', error)
+    res.status(500).json({ error: error.message })
+  }
+}
+
+router.get('/card-due-alerts', cardDueHandler)
+router.post('/card-due-alerts', cardDueHandler)
 
 export default router

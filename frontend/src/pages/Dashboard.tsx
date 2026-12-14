@@ -3,6 +3,8 @@ import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import LanguageToggle from '../components/LanguageToggle'
 import apiClient from '../services/apiClient'
+import { Link } from 'react-router-dom'
+import { upcomingDues } from '../lib/cardDue'
 
 interface Debt {
   id: string
@@ -45,10 +47,12 @@ export default function Dashboard() {
         const dash = response.data.data
         // Engine 4: mínimos reales + ingresos del mes en curso
         try {
-          const [debtsRes, txRes] = await Promise.all([
+          const [debtsRes, txRes, cardsRes] = await Promise.all([
             apiClient.get('/api/debts'),
             apiClient.get('/api/transactions'),
+            apiClient.get('/api/cards').catch(() => ({ data: { data: [] } })),
           ])
+          dash.allCards = cardsRes.data.data || []
           dash.allDebts = debtsRes.data.data || []
           const now = new Date()
           dash.monthIncome = (txRes.data.data || [])
@@ -96,6 +100,23 @@ export default function Dashboard() {
         </div>
         <LanguageToggle />
       </div>
+
+
+      {(() => {
+        const dues = upcomingDues((data.allCards || []) as any[]).filter(({ due }) => due.daysLeft <= 7)
+        if (dues.length === 0) return null
+        const { card, due } = dues[0]
+        const urgent = due.overdue || due.daysLeft <= 3
+        const fecha = due.date.toLocaleDateString(language === 'es' ? 'es-US' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' })
+        return (
+          <Link to="/cards" className={`block rounded-lg px-4 py-3 mb-8 text-sm border ${urgent ? 'bg-red-500/15 border-red-400/40 text-red-200' : 'bg-amber-500/15 border-amber-400/40 text-amber-200'}`}>
+            {language === 'es'
+              ? `⚠️ ${card.name} ${due.overdue ? 'venció' : due.daysLeft === 0 ? 'vence hoy' : `vence en ${due.daysLeft} día(s)`} (${fecha}). Mínimo $${(Number(card.minimum_payment) || 0).toFixed(2)} · Saldo $${(Number(card.balance) || 0).toFixed(2)}. Toca para ver vencimientos.`
+              : `⚠️ ${card.name} ${due.overdue ? 'is overdue' : due.daysLeft === 0 ? 'is due today' : `is due in ${due.daysLeft} day(s)`} (${fecha}). Minimum $${(Number(card.minimum_payment) || 0).toFixed(2)} · Balance $${(Number(card.balance) || 0).toFixed(2)}. Tap to see due dates.`}
+            {dues.length > 1 && (language === 'es' ? ` Y ${dues.length - 1} más esta semana.` : ` And ${dues.length - 1} more this week.`)}
+          </Link>
+        )
+      })()}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div className="bg-[#0e2140] rounded-lg shadow p-6">

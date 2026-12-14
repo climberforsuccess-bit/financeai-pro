@@ -4,6 +4,13 @@ import { getSupabase } from '../utils/supabase.js'
 
 const router = Router()
 
+const validDay = (v: any) => {
+  const n = Number(v)
+  return Number.isInteger(n) && n >= 1 && n <= 31 ? n : null
+}
+const isMissingColumn = (e: any) =>
+  e?.code === 'PGRST204' || e?.code === '42703' || /due_day|minimum_payment|statement_day/.test(e?.message || '')
+
 // GET all cards
 router.get('/', async (req: AuthRequest, res: Response) => {
   try {
@@ -34,7 +41,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
   try {
     const supabase = getSupabase()
     const profileId = req.user?.profile_id
-    const { name, bank, balance, limit_amount, apr, color, card_type } = req.body
+    const { name, bank, balance, limit_amount, apr, color, card_type, due_day, minimum_payment, statement_day } = req.body
 
     if (!profileId) {
       return res.status(401).json({ error: 'Profile ID not found' })
@@ -57,10 +64,21 @@ router.post('/', async (req: AuthRequest, res: Response) => {
         apr: apr || 0,
         color: color || '#3B82F6',
         card_type: card_type || 'credit',
+        due_day: validDay(due_day),
+        minimum_payment: Number(minimum_payment) || 0,
+        statement_day: validDay(statement_day),
       }])
       .select()
       .single()
 
+    if (error && isMissingColumn(error)) {
+      const retry = await supabase.from('cards').insert([{
+        profile_id: profileId, name, bank: bank || '', balance: balance || 0,
+        limit_amount, apr: apr || 0, color: color || '#3B82F6', card_type: card_type || 'credit',
+      }]).select().single()
+      if (retry.error) throw retry.error
+      return res.status(201).json({ success: true, data: retry.data })
+    }
     if (error) throw error
 
     console.log('✅ Card creada en BD:', data)
@@ -77,7 +95,7 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
     const supabase = getSupabase()
     const profileId = req.user?.profile_id
     const cardId = req.params.id
-    const { name, bank, balance, limit_amount, apr, color, card_type } = req.body
+    const { name, bank, balance, limit_amount, apr, color, card_type, due_day, minimum_payment, statement_day } = req.body
 
     if (!profileId) {
       return res.status(401).json({ error: 'Profile ID not found' })
@@ -104,6 +122,9 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
     if (apr !== undefined) updatePayload.apr = apr
     if (color) updatePayload.color = color
     if (card_type) updatePayload.card_type = card_type
+    if (due_day !== undefined) updatePayload.due_day = validDay(due_day)
+    if (minimum_payment !== undefined) updatePayload.minimum_payment = Number(minimum_payment) || 0
+    if (statement_day !== undefined) updatePayload.statement_day = validDay(statement_day)
 
     console.log('🔵 Payload para actualizar:', updatePayload)
 
@@ -114,6 +135,12 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
       .select()
       .single()
 
+    if (error && isMissingColumn(error)) {
+      const { due_day: _d, minimum_payment: _m, statement_day: _s, ...rest } = updatePayload
+      const retry = await supabase.from('cards').update(rest).eq('id', cardId).select().single()
+      if (retry.error) throw retry.error
+      return res.json({ success: true, data: retry.data })
+    }
     if (error) throw error
 
     console.log('✅ Card actualizada en BD:', data)

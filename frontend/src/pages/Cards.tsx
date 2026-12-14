@@ -3,6 +3,7 @@ import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import CardModal from '../components/CardModal'
 import apiClient from '../services/apiClient'
+import { upcomingDues } from '../lib/cardDue'
 
 interface Card {
   id: string
@@ -14,6 +15,9 @@ interface Card {
   color?: string
   last_four?: string
   card_type?: 'credit' | 'debit'
+  due_day?: number | null
+  minimum_payment?: number
+  statement_day?: number | null
 }
 
 const CARD_COLORS = {
@@ -228,6 +232,50 @@ export default function Cards() {
                           : `${card.name} is at ${util.toFixed(0)}% of its limit. Above 30% it starts hurting your credit.`)}
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+          )
+        })()}
+
+
+        {/* Calendario de vencimientos */}
+        {(() => {
+          const dues = upcomingDues(cards)
+          const creditWithBalance = cards.filter((c) => (c.card_type || 'credit') === 'credit' && Number(c.balance) > 0)
+          if (creditWithBalance.length === 0) return null
+          return (
+            <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
+              <h2 className="text-xl font-bold mb-4 text-white">
+                {language === 'es' ? 'Próximos vencimientos' : 'Upcoming due dates'}
+              </h2>
+              {dues.length === 0 ? (
+                <p className="text-slate-300 text-sm">
+                  {language === 'es'
+                    ? 'Ninguna tarjeta tiene día de vencimiento todavía. Edita una tarjeta y añádelo para verla aquí y recibir aviso 3 días antes.'
+                    : 'No card has a due day yet. Edit a card and add it to see it here and get an alert 3 days before.'}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {dues.map(({ card, due }) => {
+                    const urgent = due.overdue || due.daysLeft <= 3
+                    const soon = !urgent && due.daysLeft <= 7
+                    const fecha = due.date.toLocaleDateString(language === 'es' ? 'es-US' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' })
+                    const falta = due.overdue
+                      ? (language === 'es' ? `venció hace ${Math.abs(due.daysLeft)} día(s)` : `overdue by ${Math.abs(due.daysLeft)} day(s)`)
+                      : due.daysLeft === 0
+                        ? (language === 'es' ? 'vence hoy' : 'due today')
+                        : (language === 'es' ? `en ${due.daysLeft} día(s)` : `in ${due.daysLeft} day(s)`)
+                    return (
+                      <div key={card.id} className={`rounded-lg px-4 py-3 text-sm border flex flex-wrap justify-between gap-2 ${urgent ? 'bg-red-500/15 border-red-400/40 text-red-200' : soon ? 'bg-amber-500/15 border-amber-400/40 text-amber-200' : 'bg-white/5 border-white/10 text-slate-200'}`}>
+                        <span><b>{card.name}</b> · {fecha} · {falta}</span>
+                        <span>
+                          {language === 'es' ? 'Mínimo' : 'Minimum'} <b>${(Number(card.minimum_payment) || 0).toFixed(2)}</b>
+                          {' · '}{language === 'es' ? 'Saldo' : 'Balance'} <b>${(Number(card.balance) || 0).toFixed(2)}</b>
+                        </span>
+                      </div>
+                    )
+                  })}
                 </div>
               )}
             </div>

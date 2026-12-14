@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useLanguage } from '../context/LanguageContext'
 
 interface Card {
   id: string
@@ -10,6 +11,9 @@ interface Card {
   color?: string
   last_four?: string
   card_type?: 'credit' | 'debit'
+  due_day?: number | null
+  minimum_payment?: number
+  statement_day?: number | null
 }
 
 interface CardModalProps {
@@ -21,6 +25,8 @@ interface CardModalProps {
 }
 
 export default function CardModal({ onClose, onSave, isLoading, initialData, availableColors }: CardModalProps) {
+  const { language } = useLanguage()
+  const es = language === 'es'
   const [formData, setFormData] = useState({
     name: '',
     bank: '',
@@ -30,6 +36,9 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
     color: '#0066FF',
     last_four: '',
     card_type: 'credit' as 'credit' | 'debit',
+    due_day: '',
+    minimum_payment: '',
+    statement_day: '',
   })
   const [error, setError] = useState<string | null>(null)
 
@@ -44,6 +53,9 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
         color: initialData.color || '#0066FF',
         last_four: initialData.last_four || '',
         card_type: initialData.card_type || 'credit',
+        due_day: initialData.due_day ? String(initialData.due_day) : '',
+        minimum_payment: initialData.minimum_payment ? String(initialData.minimum_payment) : '',
+        statement_day: initialData.statement_day ? String(initialData.statement_day) : '',
       })
     }
   }, [initialData])
@@ -53,7 +65,7 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
     setError(null)
 
     try {
-      await onSave({ ...formData, balance: parseFloat(formData.balance) || 0, limit_amount: parseFloat(formData.limit_amount) || 0, apr: parseFloat(formData.apr) || 0 })
+      await onSave({ ...formData, balance: parseFloat(formData.balance) || 0, limit_amount: parseFloat(formData.limit_amount) || 0, apr: parseFloat(formData.apr) || 0, due_day: formData.due_day ? parseInt(formData.due_day) : null, minimum_payment: parseFloat(formData.minimum_payment) || 0, statement_day: formData.statement_day ? parseInt(formData.statement_day) : null })
     } catch (err: any) {
       setError(err.message || 'Error saving card')
     }
@@ -182,6 +194,42 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
               disabled={isLoading}
             />
           </div>
+
+
+          {formData.card_type === 'credit' && (
+            <div className="grid grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-200 mb-1">
+                  {es ? 'Día de vencimiento' : 'Due day'}
+                </label>
+                <input type="number" min="1" max="31" value={formData.due_day}
+                  onChange={(e) => setFormData({ ...formData, due_day: e.target.value })}
+                  className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
+                  placeholder="1–31" disabled={isLoading} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-200 mb-1">
+                  {es ? 'Pago mínimo' : 'Minimum payment'}
+                </label>
+                <input type="number" min="0" step="0.01" value={formData.minimum_payment}
+                  onChange={(e) => setFormData({ ...formData, minimum_payment: e.target.value })}
+                  className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
+                  placeholder="0.00" disabled={isLoading} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-200 mb-1">
+                  {es ? 'Día de corte' : 'Statement day'}
+                </label>
+                <input type="number" min="1" max="31" value={formData.statement_day}
+                  onChange={(e) => setFormData({ ...formData, statement_day: e.target.value })}
+                  className="w-full px-4 py-2 border border-white/20 rounded-lg focus:ring-2 focus:ring-cyan-300 outline-none"
+                  placeholder="1–31" disabled={isLoading} />
+              </div>
+              <p className="col-span-3 text-xs text-slate-400 -mt-2">
+                {es ? 'Opcional. Con el día de vencimiento la tarjeta entra al calendario y recibes aviso 3 días antes.' : 'Optional. With a due day the card joins the calendar and you get an alert 3 days before.'}
+              </p>
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-slate-200 mb-1">
