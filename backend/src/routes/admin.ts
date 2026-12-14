@@ -7,7 +7,7 @@ import { AuthRequest } from '../middleware/auth.js'
 // si muestra el enlace. Sin datos financieros individuales: conteos y
 // correos, nunca saldos ni montos por usuario.
 const DEFAULT_ADMIN_EMAILS =
-  'climberforsuccess@gmail.com,orledisyuma@gmail.com,orledis.oliveros@gmail.com'
+  'climberforsuccess@gmail.com,orledisyuma@gmail.com,orledis.oliveros@gmail.com,yula87ramos@gmail.com'
 
 function adminEmails(): string[] {
   return (process.env.ADMIN_EMAILS || DEFAULT_ADMIN_EMAILS)

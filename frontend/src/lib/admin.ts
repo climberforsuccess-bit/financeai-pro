@@ -5,6 +5,7 @@ const ADMIN_EMAILS = [
   'climberforsuccess@gmail.com',
   'orledisyuma@gmail.com',
   'orledis.oliveros@gmail.com',
+  'yula87ramos@gmail.com',
 ]
 
 export function isAdminEmail(email?: string | null): boolean {
