@@ -8,6 +8,7 @@ import {
 } from '../services/financialContext.js'
 import { aiConfigured, ChatTurn, generateChatReply, generateInsightsFromFacts, scanReceiptImage } from '../services/openaiService.js'
 import { consumeAiQuota, getPlan } from '../services/planLimits.js'
+import { aiCacheKey, getCachedAiResponse, setCachedAiResponse } from '../services/aiCache.js'
 
 const router = Router()
 
@@ -44,6 +45,12 @@ router.post('/dashboard-insights', async (req: AuthRequest, res: Response) => {
     if (!aiConfigured()) {
       return res.json({ insights: fallback, actions, facts, source: 'deterministic', reason: 'ai-not-configured' })
     }
+    // Caché: mismos datos = misma respuesta, sin modelo y sin cuota.
+    const cacheKey = aiCacheKey({ kind: 'insights', language, facts, actions })
+    const cached = await getCachedAiResponse(profileId, 'insights', cacheKey)
+    if (cached) {
+      return res.json({ insights: cached, actions, facts, source: 'ai-cache', cached: true })
+    }
     const quota = await consumeAiQuota(profileId, 'insights')
     if (!quota.allowed) {
       return res.json({
@@ -64,6 +71,7 @@ router.post('/dashboard-insights', async (req: AuthRequest, res: Response) => {
         console.warn('Validation rechazó insights con cifras inventadas:', validation.invented)
         return res.json({ insights: fallback, actions, facts, source: 'deterministic', reason: 'validation-rejected' })
       }
+      await setCachedAiResponse(profileId, 'insights', cacheKey, insights)
       return res.json({ insights, actions, facts, source: 'ai' })
     } catch (aiError) {
       console.error('AI Insights Error:', aiError)
@@ -185,6 +193,22 @@ router.post('/chat', async (req: AuthRequest, res: Response) => {
       return res.json({ reply: fallbackReply, source: 'deterministic', reason: 'ai-not-configured', plan })
     }
 
+    // Caché: misma pregunta + mismos datos = misma respuesta, sin
+    // modelo y sin cuota. El historial entra en la huella porque
+    // cambia el sentido de la pregunta.
+    const cacheKey = aiCacheKey({
+      kind: 'chat',
+      language,
+      facts,
+      actions,
+      question: cleanMessage,
+      history: cleanHistory,
+    })
+    const cached = await getCachedAiResponse<string>(profileId, 'chat', cacheKey)
+    if (cached) {
+      return res.json({ reply: cached, source: 'ai-cache', cached: true, plan })
+    }
+
     const quota = await consumeAiQuota(profileId, 'insights')
     if (!quota.allowed) {
       return res.status(429).json({
@@ -210,6 +234,7 @@ router.post('/chat', async (req: AuthRequest, res: Response) => {
         console.warn('Validation rechazó respuesta de chat con cifras inventadas:', validation.invented)
         return res.json({ reply: fallbackReply, source: 'deterministic', reason: 'validation-rejected', plan, remaining: quota.remaining })
       }
+      await setCachedAiResponse(profileId, 'chat', cacheKey, reply)
       return res.json({ reply, source: 'ai', plan, remaining: quota.remaining })
     } catch (aiError) {
       console.error('AI Chat Error:', aiError)
