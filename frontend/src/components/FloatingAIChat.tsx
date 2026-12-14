@@ -74,7 +74,7 @@ export default function FloatingAIChat() {
       <button
         onClick={() => setOpen(true)}
         aria-label={language === 'es' ? 'Abrir chat IA' : 'Open AI chat'}
-        className="fixed bottom-24 right-6 z-40 h-12 px-4 rounded-full bg-amber-400 hover:bg-amber-300 text-[#081426] shadow-lg flex items-center gap-2 font-bold text-sm transition"
+        className="fixed bottom-40 right-4 lg:bottom-24 lg:right-6 z-40 h-12 px-4 rounded-full bg-amber-400 hover:bg-amber-300 text-[#081426] shadow-lg flex items-center gap-2 font-bold text-sm transition"
       >
         <MessageSquare size={20} />
         {language === 'es' ? 'Preguntar IA' : 'Ask AI'}

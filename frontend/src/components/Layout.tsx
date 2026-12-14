@@ -5,6 +5,9 @@ import { useLanguage } from '../context/LanguageContext'
 import ReceiptScanner from './ReceiptScanner'
 import FloatingAIChat from './FloatingAIChat'
 import { usePlan } from '../lib/plan'
+import LanguageToggle from './LanguageToggle'
+import apiClient from '../services/apiClient'
+import { upcomingDues } from '../lib/cardDue'
 import { isAdminEmail } from '../lib/admin'
 import {
   LayoutDashboard,
@@ -18,7 +21,9 @@ import {
   X,
   Zap,
   MessageSquare,
-  ShieldCheck
+  ShieldCheck,
+  MoreHorizontal,
+  ArrowLeftRight
 } from 'lucide-react'
 
 interface LayoutProps {
@@ -26,7 +31,11 @@ interface LayoutProps {
 }
 
 export default function Layout({ children }: LayoutProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem('sidebar-open') !== '0')
+  const [dueSoon, setDueSoon] = useState(false)
+  useEffect(() => { localStorage.setItem('sidebar-open', sidebarOpen ? '1' : '0') }, [sidebarOpen])
+  // Indicador vivo: vencimiento de tarjeta en ≤7 días (o vencido).
+  useEffect(() => { let alive = true; apiClient.get('/api/cards').then((r) => { if (!alive) return; const cards = r.data.data || []; setDueSoon(upcomingDues(cards).some((d: any) => d.daysLeft <= 7)) }).catch(() => {}); return () => { alive = false } }, [])
   const [mobileOpen, setMobileOpen] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
@@ -36,7 +45,7 @@ export default function Layout({ children }: LayoutProps) {
 
   const menuItems = [
     { icon: LayoutDashboard, label: t('dashboard.title'), path: '/dashboard' },
-    { icon: CreditCard, label: t('transactions.title'), path: '/transactions' },
+    { icon: ArrowLeftRight, label: t('transactions.title'), path: '/transactions' },
     { icon: TrendingDown, label: t('debts.title'), path: '/debts' },
     { icon: Target, label: language === 'es' ? 'Metas' : 'Goals', path: '/goals' },
     { icon: CreditCard, label: language === 'es' ? 'Tarjetas' : 'Cards', path: '/cards' },
@@ -125,10 +134,18 @@ export default function Layout({ children }: LayoutProps) {
           {menuItems.map((item) => (
             <button
               key={item.path}
+              title={!sidebarOpen && !mobileOpen ? item.label : undefined}
+              aria-label={item.label}
+              aria-current={location.pathname === item.path ? 'page' : undefined}
               onClick={() => { navigate(item.path); setMobileOpen(false) }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition text-sm ${location.pathname === item.path ? 'bg-cyan-300/15 text-cyan-200' : 'hover:bg-[#0e2140]'}`}
+              className={`relative w-full flex items-center gap-3 px-4 py-3 rounded-lg transition text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${location.pathname === item.path ? 'bg-cyan-300/15 text-cyan-200' : 'hover:bg-[#0e2140]'}`}
             >
-              <item.icon size={20} className="flex-shrink-0" />
+              <span className="relative flex-shrink-0">
+                <item.icon size={20} />
+                {dueSoon && (item.path === '/cards' || item.path === '/debts') && (
+                  <span aria-label={language === 'es' ? 'Vence algo esta semana' : 'Something is due this week'} className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-[#081426]" />
+                )}
+              </span>
               {(sidebarOpen || mobileOpen) && <span>{item.label}</span>}
             </button>
           ))}
@@ -139,6 +156,7 @@ export default function Layout({ children }: LayoutProps) {
           {(sidebarOpen || mobileOpen) ? (
             <div className="mb-4">
               <p className="text-sm text-slate-400">{language === 'es' ? 'Usuario' : 'User'}</p>
+              <div className="mb-3"><LanguageToggle /></div>
               <p className="font-semibold text-white truncate flex items-center gap-2">
                 <span className="truncate">{user?.email}</span>
                 {plan === 'pro' && (
@@ -181,10 +199,39 @@ export default function Layout({ children }: LayoutProps) {
         </header>
 
         {/* Page Content */}
-        <div className="p-4 sm:p-8">
+        <div className="p-4 sm:p-8 pb-28 lg:pb-8">
           {children}
         </div>
       </main>
+
+      {/* Barra inferior móvil: lo más usado al alcance del pulgar */}
+      <nav aria-label={language === 'es' ? 'Navegación principal' : 'Main navigation'} className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-[#081426]/95 backdrop-blur border-t border-white/10 pb-[env(safe-area-inset-bottom)]">
+        <div className="grid grid-cols-5">
+          {[
+            { icon: LayoutDashboard, label: language === 'es' ? 'Inicio' : 'Home', path: '/dashboard' },
+            { icon: CreditCard, label: language === 'es' ? 'Tarjetas' : 'Cards', path: '/cards', dot: dueSoon },
+            { icon: TrendingDown, label: language === 'es' ? 'Deudas' : 'Debts', path: '/debts', dot: dueSoon },
+            { icon: ArrowLeftRight, label: language === 'es' ? 'Movimientos' : 'Activity', path: '/transactions' },
+          ].map((item) => (
+            <button key={item.path} aria-label={item.label} aria-current={location.pathname === item.path ? 'page' : undefined}
+              onClick={() => { navigate(item.path); setMobileOpen(false) }}
+              className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${location.pathname === item.path ? 'text-cyan-300' : 'text-slate-400'}`}>
+              <span className="relative"><item.icon size={22} />
+                {item.dot && <span className="absolute -top-1 -right-1.5 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-[#081426]" />}
+              </span>
+              {item.label}
+            </button>
+          ))}
+          <button aria-label={language === 'es' ? 'Más opciones' : 'More options'} aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen(true)}
+            className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${mobileOpen ? 'text-cyan-300' : 'text-slate-400'}`}>
+            <span className="relative"><MoreHorizontal size={22} />
+              {plan === 'pro' && <span className="absolute -top-1.5 -right-3 bg-orange-500 text-white text-[8px] font-bold px-1 rounded-full">PRO</span>}
+            </span>
+            {language === 'es' ? 'Más' : 'More'}
+          </button>
+        </div>
+      </nav>
       <ReceiptScanner />
       <FloatingAIChat />
     </div>
