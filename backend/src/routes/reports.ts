@@ -92,7 +92,15 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
     const totalDebt = (debts || []).reduce((sum: number, d: any) => sum + (d.current_balance || 0), 0)
     const totalExpenses = (transactions || []).filter((t: any) => t.type === 'expense').reduce((sum: number, t: any) => sum + (t.amount || 0), 0)
     const totalIncome = (transactions || []).filter((t: any) => t.type === 'income').reduce((sum: number, t: any) => sum + (t.amount || 0), 0)
-    const netWorth = totalIncome - totalExpenses - totalDebt
+    // Patrimonio neto real: activos registrados - deuda total.
+    // Sin activos no hay patrimonio que mostrar (la UI enseña la deuda).
+    const { data: assets } = await supabase
+      .from('assets')
+      .select('amount')
+      .eq('profile_id', profileId)
+    const totalAssets = (assets || []).reduce((sum: number, a: any) => sum + (Number(a.amount) || 0), 0)
+    const hasAssets = (assets || []).length > 0
+    const netWorth = totalAssets - totalDebt
 
     // Group expenses by category
     const expenseByCategory: Record<string, number> = {}
@@ -189,6 +197,8 @@ router.post('/generate', async (req: AuthRequest, res: Response) => {
       success: true,
       report: {
         ...(savedReport[0] || report),
+        total_assets: totalAssets,
+        has_assets: hasAssets,
         previous_total_expenses: previousTotalExpenses,
         debt_payoff_projection_months: payoffMonths,
         projections: { debt_free_date: debtFreeDate },

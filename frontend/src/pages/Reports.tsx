@@ -56,10 +56,39 @@ export default function Reports() {
   const [dlWholeYear, setDlWholeYear] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [dlFormat, setDlFormat] = useState<'csv' | 'pdf'>('csv')
+  const [assets, setAssets] = useState<{ id: string; name: string; amount: number }[]>([])
+  const [assetName, setAssetName] = useState('')
+  const [assetAmount, setAssetAmount] = useState('')
+  const [editingAsset, setEditingAsset] = useState<string | null>(null)
+
+  const loadAssets = async () => {
+    try {
+      const r = await apiClient.get('/api/assets')
+      setAssets(r.data.data || [])
+    } catch { setAssets([]) }
+  }
+
+  const saveAsset = async () => {
+    const amount = parseFloat(assetAmount)
+    if (!assetName.trim() || isNaN(amount) || amount < 0) return
+    try {
+      if (editingAsset) await apiClient.put(`/api/assets/${editingAsset}`, { name: assetName.trim(), amount })
+      else await apiClient.post('/api/assets', { name: assetName.trim(), amount })
+      setAssetName(''); setAssetAmount(''); setEditingAsset(null)
+      loadAssets()
+    } catch { /* tabla aún no creada: sin romper la página */ }
+  }
+
+  const deleteAsset = async (id: string) => {
+    try { await apiClient.delete(`/api/assets/${id}`); loadAssets() } catch { /* noop */ }
+  }
+
+  const totalAssets = assets.reduce((s, a) => s + (Number(a.amount) || 0), 0)
 
   useEffect(() => {
     if (!session?.access_token) return
     loadReports()
+    loadAssets()
   }, [session?.access_token])
 
   const loadReports = async () => {
@@ -282,14 +311,16 @@ export default function Reports() {
               {/* Net Worth */}
               <div className="bg-gradient-to-br from-emerald-500/10 to-teal-500/10 border border-emerald-500/20 rounded-xl p-6 backdrop-blur">
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-emerald-400 text-sm font-medium">{language === 'es' ? 'Patrimonio Neto' : 'Net Worth'}</h3>
+                  <h3 className="text-emerald-400 text-sm font-medium">{assets.length > 0 ? (language === 'es' ? 'Patrimonio neto' : 'Net worth') : (language === 'es' ? 'Deuda total' : 'Total debt')}</h3>
                   <TrendingUp className="text-emerald-400" size={20} />
                 </div>
                 <p className="text-3xl font-black text-white mb-1">
-                  {selectedReport.currency} {selectedReport.net_worth.toLocaleString('en-US', { maximumFractionDigits: 2 })}
+                  {selectedReport.currency} {(assets.length > 0 ? totalAssets - selectedReport.total_debt : selectedReport.total_debt).toLocaleString('en-US', { maximumFractionDigits: 2 })}
                 </p>
                 <p className="text-emerald-400 text-sm">
-                  {selectedReport.net_worth > 0 ? '+' : ''}{selectedReport.net_worth.toFixed(2)}
+                  {assets.length > 0
+                    ? (language === 'es' ? `Activos ${totalAssets.toLocaleString('en-US')} − deuda ${selectedReport.total_debt.toLocaleString('en-US')}` : `Assets ${totalAssets.toLocaleString('en-US')} − debt ${selectedReport.total_debt.toLocaleString('en-US')}`)
+                    : (language === 'es' ? 'Registra tus activos abajo (cuentas, 401k, carro) para ver tu patrimonio neto real.' : 'Add your assets below (accounts, 401k, car) to see your real net worth.')}
                 </p>
               </div>
 
@@ -402,12 +433,33 @@ export default function Reports() {
                 </ResponsiveContainer>
               </div>
 
+              {/* Activos registrados */}
+              <div className="bg-white/5 border border-white/10 rounded-xl p-6">
+                <h3 className="text-white font-bold text-lg mb-2">{language === 'es' ? 'Mis activos' : 'My assets'}</h3>
+                <p className="text-slate-400 text-sm mb-4">{language === 'es' ? 'Cuentas, 401k, carro… tu patrimonio neto es activos − deuda.' : 'Accounts, 401k, car… your net worth is assets − debt.'}</p>
+                {assets.map(a => (
+                  <div key={a.id} className="flex items-center justify-between py-2 border-b border-white/5">
+                    <span className="text-slate-200">{a.name}</span>
+                    <span className="flex items-center gap-3">
+                      <span className="text-white font-semibold">${Number(a.amount).toLocaleString('en-US')}</span>
+                      <button className="text-cyan-400 text-sm" onClick={() => { setEditingAsset(a.id); setAssetName(a.name); setAssetAmount(String(a.amount)) }}>{language === 'es' ? 'Editar' : 'Edit'}</button>
+                      <button className="text-red-400 text-sm" onClick={() => deleteAsset(a.id)}>{language === 'es' ? 'Borrar' : 'Delete'}</button>
+                    </span>
+                  </div>
+                ))}
+                <div className="flex flex-wrap gap-2 mt-4">
+                  <input value={assetName} onChange={e => setAssetName(e.target.value)} placeholder={language === 'es' ? 'Nombre (ej. 401k)' : 'Name (e.g. 401k)'} className="bg-slate-800 text-white rounded-lg px-3 py-2 flex-1 min-w-[140px]" />
+                  <input value={assetAmount} onChange={e => setAssetAmount(e.target.value)} type="number" min="0" placeholder="$" className="bg-slate-800 text-white rounded-lg px-3 py-2 w-32" />
+                  <button onClick={saveAsset} className="bg-cyan-500 text-slate-900 font-bold rounded-lg px-4 py-2">{editingAsset ? (language === 'es' ? 'Guardar' : 'Save') : (language === 'es' ? 'Añadir' : 'Add')}</button>
+                </div>
+              </div>
+
               {/* Net Worth Trend - Area Chart */}
               <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-6 backdrop-blur lg:col-span-2">
                 <h3 className="text-white font-bold text-lg mb-6">{language === 'es' ? 'Tendencia del Patrimonio' : 'Net Worth Trend'}</h3>
                 <ResponsiveContainer width="100%" height={300}>
                   <AreaChart data={[
-                    { month: language === 'es' ? 'Hoy' : 'Today', value: selectedReport.net_worth }
+                    { month: language === 'es' ? 'Hoy' : 'Today', value: assets.length > 0 ? totalAssets - selectedReport.total_debt : -selectedReport.total_debt }
                   ]}>
                     <defs>
                       <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
