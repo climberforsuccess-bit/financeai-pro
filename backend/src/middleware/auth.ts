@@ -6,6 +6,7 @@ export interface AuthRequest extends Request {
     id: string
     email: string
     profile_id?: string
+    created_at?: string
   }
 }
 
@@ -32,6 +33,7 @@ export async function authMiddleware(req: AuthRequest, res: Response, next: Next
       id: data.user.id,
       email: data.user.email || '',
       profile_id: data.user.id,
+      created_at: data.user.created_at,
     }
 
     console.log('✅ Token verified for user:', req.user.id)
