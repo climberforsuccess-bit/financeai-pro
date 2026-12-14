@@ -29,7 +29,30 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
     if (error) throw error
 
-    res.json({ success: true, data: cards || [] })
+    // Progreso sin fricción: una tarjeta existente sin punto de partida lo
+    // fija sola en su primera carga, con el saldo de hoy. Nadie tiene que
+    // editar cada tarjeta solo para que el progreso empiece a contar, y no
+    // se inventa historia: el punto de partida es hoy.
+    const rows = cards || []
+    const sinPartida = rows.filter(
+      (c: any) => c.initial_balance === null || c.initial_balance === undefined
+    )
+    if (sinPartida.length > 0) {
+      await Promise.all(
+        sinPartida.map(async (c: any) => {
+          const partida = Number(c.balance) || 0
+          const { error: upErr } = await supabase
+            .from('cards')
+            .update({ initial_balance: partida })
+            .eq('id', c.id)
+            .eq('profile_id', profileId)
+            .is('initial_balance', null)
+          if (!upErr) c.initial_balance = partida
+        })
+      )
+    }
+
+    res.json({ success: true, data: rows })
   } catch (error: any) {
     console.error('Cards GET error:', error)
     res.status(500).json({ error: error.message })

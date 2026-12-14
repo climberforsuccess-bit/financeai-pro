@@ -404,7 +404,9 @@ export default function Cards() {
                       <p className="mt-1 text-slate-300">
                         {bestStatement && <>{es ? 'Corte' : 'Statement closing'}{bestStatement.estimated ? (es ? ' estimado' : ' (estimated)') : ''}: <b className="text-white">{fmtD(bestStatement.date)}</b>{bestDue ? ' · ' : ''}</>}
                         {bestDue && <>{es ? 'Vencimiento' : 'Due date'}: <b className="text-white">{fmtD(bestDue.date)}</b></>}
-                        {' — '}{es ? 'págala antes del vencimiento y no te cuesta interés.' : 'pay it before the due date and it costs you no interest.'}
+                        {' — '}{best.bal > 0
+                          ? (es ? 'ojo: esta tarjeta ya lleva saldo, así que normalmente no hay período de gracia y el interés corre desde la compra.' : 'heads up: this card already carries a balance, so there is usually no grace period and interest runs from the purchase.')
+                          : (es ? 'págala completa antes del vencimiento y no te cuesta interés.' : 'pay it in full before the due date and it costs you no interest.')}
                       </p>
                     )}
                   </div>
@@ -534,7 +536,7 @@ export default function Cards() {
                         {isCredit && (() => {
                           const initial = card.initial_balance
                           if (initial === null || initial === undefined) {
-                            return <p className="mt-3 text-xs text-slate-400">{language === 'es' ? 'Progreso desde hoy: edita la tarjeta una vez y su saldo actual queda como punto de partida.' : 'Progress from today: edit the card once and its current balance becomes the starting point.'}</p>
+                            return <p className="mt-3 text-xs text-slate-400">{language === 'es' ? 'Progreso desde hoy: tu saldo actual queda como punto de partida.' : 'Progress from today: your current balance becomes the starting point.'}</p>
                           }
                           const init = Number(initial) || 0
                           const diff = init - balance
