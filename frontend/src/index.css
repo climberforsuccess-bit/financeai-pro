@@ -32,3 +32,8 @@ input, select, textarea {
 input::placeholder, textarea::placeholder { color: #94a3b8; }
 select option { background-color: #0e2140; color: #ffffff; }
 input[type="date"] { color-scheme: dark; }
+
+/* Tema oscuro: tablas legibles en toda la app */
+table { color: #e2e8f0; }
+th { color: #cbd5e1; }
+td { color: #f1f5f9; }
