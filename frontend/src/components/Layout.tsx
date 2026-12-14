@@ -72,12 +72,16 @@ export default function Layout({ children }: LayoutProps) {
     const onVisible = () => { if (document.visibilityState === 'visible') check() }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', check)
+    // iOS restaura pestañas desde bfcache sin visibilitychange fiable:
+    // pageshow es el evento que sí dispara al revivir la página.
+    window.addEventListener('pageshow', check)
     const interval = setInterval(check, 30000)
     return () => {
       events.forEach((e) => window.removeEventListener(e, touch))
       window.removeEventListener('scroll', touch, { capture: true })
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', check)
+      window.removeEventListener('pageshow', check)
       clearInterval(interval)
     }
   }, [])
