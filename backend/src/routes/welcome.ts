@@ -50,6 +50,17 @@ router.post('/', async (req: AuthRequest, res: Response) => {
     if (!req.user?.id || !req.user.email) return res.status(401).json({ error: 'Unauthorized' })
     const profileId = req.user.profile_id
 
+    // Cuentas anteriores a la activación de correos: no reciben
+    // bienvenida de «gracias por unirte» meses después; a ellas les
+    // toca el correo de relanzamiento. Misma fecha que retención.
+    const activatedAt = process.env.RETENTION_ACTIVATED_AT || '2026-12-14T12:00:00Z'
+    if (
+      req.user.created_at &&
+      new Date(req.user.created_at).getTime() < new Date(activatedAt).getTime()
+    ) {
+      return res.json({ sent: false, reason: 'pre-activation-account' })
+    }
+
     const { data: existing, error: checkError } = await supabase
       .from('welcome_emails')
       .select('profile_id')

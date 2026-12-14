@@ -2,6 +2,7 @@ import { Router, Response, NextFunction } from 'express'
 import { supabase } from '../lib/supabase.js'
 import { AuthRequest } from '../middleware/auth.js'
 import { generatePromoCode } from './promo.js'
+import { planRelaunch, sendRelaunch } from '../services/relaunch.js'
 
 // Panel de administración (14-dic-2026): solo lectura + activar/quitar Pro
 // a mano. La autoridad es esta lista del backend; el frontend solo decide
@@ -245,5 +246,25 @@ router.post(
     }
   },
 )
+
+// Correo de relanzamiento a usuarios anteriores (texto aprobado
+// 14-dic-2026). Por defecto dry-run: devuelve solo conteos. El envío
+// real exige confirmación explícita en el cuerpo, además de ser admin.
+router.post('/relaunch-email', async (req: AuthRequest, res: Response) => {
+  try {
+    if (req.body?.confirm !== 'ENVIAR') {
+      return res.json({ dryRun: true, ...(await planRelaunch()) })
+    }
+    const result = await sendRelaunch()
+    if (!result.configured) return res.status(503).json({ error: 'not-configured', ...result })
+    if ('migrationPending' in result && result.migrationPending) {
+      return res.status(503).json({ error: 'migration-pending', ...result })
+    }
+    res.json({ dryRun: false, ...result })
+  } catch (error: any) {
+    console.error('❌ Admin relaunch error:', error)
+    res.status(500).json({ error: 'Relaunch failed' })
+  }
+})
 
 export default router
