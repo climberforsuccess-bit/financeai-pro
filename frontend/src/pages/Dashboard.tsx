@@ -6,6 +6,7 @@ import apiClient from '../services/apiClient'
 import { Link } from 'react-router-dom'
 import { upcomingDues } from '../lib/cardDue'
 import { useFreedMinimumChoice } from '../lib/freedMinimum'
+import { reminderDue, useGoalReminders } from '../lib/goalReminders'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
@@ -18,6 +19,7 @@ export default function Dashboard() {
   const [data, setData] = useState<any>(null)
   // La app no asume el destino del mínimo liberado: decide la persona.
   const [freedChoice] = useFreedMinimumChoice()
+  const goalReminders = useGoalReminders()
 
   useEffect(() => {
     if (!session?.access_token) return
@@ -140,6 +142,13 @@ export default function Dashboard() {
   const progressPct = initialTotal > 0 ? Math.max(0, Math.min(100, (initialTotal - currentOfInitial) / initialTotal * 100)) : null
 
   const dues = upcomingDues(cards as any[]).filter(({ due }) => due.daysLeft <= 7)
+
+  // Recordatorio de aporte a metas: solo el día que la persona fijó,
+  // con el monto que fijó, y si no aportó este mes. Nada asumido.
+  const dueReminders = ((data.goals || []) as any[])
+    .filter(g => Number(g.current_amount) < Number(g.target_amount) && g.status !== 'completed')
+    .map(g => ({ goal: g, reminder: goalReminders[g.id] }))
+    .filter(x => x.reminder && reminderDue(x.reminder))
 
   return (
     <div className="p-4 sm:p-8 max-w-6xl mx-auto">
@@ -269,6 +278,24 @@ export default function Dashboard() {
                 <Link to="/cards" className={`flex justify-between gap-2 text-sm rounded-lg px-3 py-2 border ${due.overdue || due.daysLeft <= 3 ? 'bg-red-500/15 border-red-400/40 text-red-200' : 'bg-amber-500/15 border-amber-400/40 text-amber-200'}`}>
                   <span>{card.name} · {due.overdue ? (es ? 'venció' : 'overdue') : due.daysLeft === 0 ? (es ? 'vence hoy' : 'due today') : es ? `vence en ${due.daysLeft} día(s)` : `due in ${due.daysLeft} day(s)`}</span>
                   <span className="font-semibold">{es ? 'Mínimo' : 'Minimum'} {money(Number(card.minimum_payment) || 0)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+
+      {/* RECORDATORIO DE APORTE A METAS */}
+      {dueReminders.length > 0 && (
+        <div className="bg-[#0e2140] border border-green-400/40 rounded-xl shadow p-6 mb-6">
+          <h2 className="text-lg font-bold text-white mb-3">🔔 {es ? 'Tu recordatorio de aporte' : 'Your contribution reminder'}</h2>
+          <ul className="space-y-2">
+            {dueReminders.map(({ goal, reminder }: any) => (
+              <li key={goal.id}>
+                <Link to="/goals" className="flex justify-between gap-2 text-sm rounded-lg px-3 py-2 border bg-green-500/15 border-green-400/40 text-green-200">
+                  <span>{es ? `Hoy toca aportar a ${goal.name}, como tú lo fijaste` : `Today is your day to add to ${goal.name}, as you set it`}</span>
+                  <span className="font-semibold">{money(reminder.amount)}</span>
                 </Link>
               </li>
             ))}

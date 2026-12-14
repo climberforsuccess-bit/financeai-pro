@@ -5,6 +5,7 @@ import { useAuthStore } from '../stores/authStore'
 import apiClient from '../services/apiClient'
 import FreedMinimumSelector from '../components/FreedMinimumSelector'
 import { useFreedMinimumChoice } from '../lib/freedMinimum'
+import { dismissSuggestion, markContributed, setReminder, useDismissedSuggestions, useGoalReminders } from '../lib/goalReminders'
 
 interface Goal {
   id: string
@@ -54,6 +55,10 @@ export default function Goals() {
   const [contrib, setContrib] = useState<Record<string, string>>({})
   // La app no asume que el mínimo liberado va a la meta: decide la persona.
   const [freedChoice, setFreedChoice] = useFreedMinimumChoice()
+  const [floor, setFloor] = useState<{ total: number; missing: string[]; hasItems: boolean; monthIncome: number } | null>(null)
+  const dismissed = useDismissedSuggestions()
+  const reminders = useGoalReminders()
+  const [reminderForm, setReminderForm] = useState<Record<string, { amount: string; day: string }>>({})
 
   useEffect(() => {
     if (user?.id) { fetchGoals(); fetchAttack() } else setLoading(false)
@@ -71,8 +76,9 @@ export default function Goals() {
   // Deuda #1 del orden de ataque (avalancha) con mínimo real, para conectar frentes.
   const fetchAttack = async () => {
     try {
-      const [debtsRes, cardsRes] = await Promise.all([
+      const [debtsRes, cardsRes, txRes] = await Promise.all([
         apiClient.get('/api/debts'), apiClient.get('/api/cards'),
+        apiClient.get('/api/transactions').catch(() => ({ data: { data: [] } })),
       ])
       const manual = (debtsRes.data.data || [])
         .filter((d: any) => !d.card_id && Number(d.current_balance) > 0)
@@ -84,7 +90,19 @@ export default function Goals() {
         .filter(d => d.minimum > 0)
         .sort((a, b) => b.apr - a.apr || b.balance * b.apr - a.balance * a.apr)
       setAttack(ordered[0] || null)
-    } catch { setAttack(null) }
+      const all = [...manual, ...cards]
+      const now = new Date()
+      const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+      const monthIncome = (txRes.data.data || [])
+        .filter((tx: any) => tx.type === 'income' && tx.date && String(tx.date).slice(0, 7) === monthKey)
+        .reduce((sum: number, tx: any) => sum + (Number(tx.amount) || 0), 0)
+      setFloor({
+        total: all.reduce((sum, d) => sum + d.minimum, 0),
+        missing: all.filter(d => d.minimum <= 0).map(d => d.name),
+        hasItems: all.length > 0,
+        monthIncome,
+      })
+    } catch { setAttack(null); setFloor(null) }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -94,7 +112,7 @@ export default function Goals() {
       profile_id: user.id, name: formData.name,
       target_amount: parseFloat(formData.target_amount),
       current_amount: parseFloat(formData.current_amount) || 0,
-      deadline: formData.deadline, category: formData.category,
+      deadline: formData.deadline || null, category: formData.category,
       status: formData.status, currency: formData.currency,
       is_recurring: formData.is_recurring,
       recurrence_frequency: formData.is_recurring ? formData.recurrence_frequency : null,
@@ -132,6 +150,7 @@ export default function Goals() {
       .update({ current_amount: next, status: next >= Number(goal.target_amount) ? 'completed' : goal.status })
       .eq('id', goal.id).eq('profile_id', user.id)
     setContrib({ ...contrib, [goal.id]: '' })
+    markContributed(goal.id)
     fetchGoals()
   }
 
@@ -253,6 +272,59 @@ export default function Goals() {
             {es ? 'Aportar' : 'Add'}
           </button>
         </div>
+        {(() => {
+          const r = reminders[goal.id]
+          const f = reminderForm[goal.id]
+          if (r && !f) return (
+            <p className="mt-3 text-xs text-slate-400">
+              🔔 {es ? `Recordatorio: aportar ${money(r.amount, goal.currency)} el día ${r.day} de cada mes (guardado en este dispositivo).`
+                     : `Reminder: add ${money(r.amount, goal.currency)} on day ${r.day} each month (saved on this device).`}{' '}
+              <button className="text-cyan-300" onClick={() => setReminderForm({ ...reminderForm, [goal.id]: { amount: String(r.amount), day: String(r.day) } })}>
+                {es ? 'Cambiar' : 'Change'}
+              </button>{' '}
+              <button className="text-red-400" onClick={() => setReminder(goal.id, null)}>
+                {es ? 'Quitar' : 'Remove'}
+              </button>
+            </p>
+          )
+          if (!f) return (
+            <button className="mt-3 text-xs text-cyan-300"
+              onClick={() => setReminderForm({ ...reminderForm, [goal.id]: { amount: '', day: '' } })}>
+              🔔 {es ? 'Recordarme aportar' : 'Remind me to add'}
+            </button>
+          )
+          return (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-300">{es ? 'Recordarme aportar' : 'Remind me to add'}</span>
+              <input type="number" min="0" step="0.01" inputMode="decimal" placeholder="$"
+                value={f.amount} aria-label={es ? 'Monto del recordatorio' : 'Reminder amount'}
+                onChange={(e) => setReminderForm({ ...reminderForm, [goal.id]: { ...f, amount: e.target.value } })}
+                className="w-24 bg-[#0a1a33] border border-slate-600 rounded px-2 py-1.5 text-white" />
+              <span className="text-slate-300">{es ? 'el día' : 'on day'}</span>
+              <input type="number" min="1" max="31" inputMode="numeric" placeholder="1-31"
+                value={f.day} aria-label={es ? 'Día del mes' : 'Day of month'}
+                onChange={(e) => setReminderForm({ ...reminderForm, [goal.id]: { ...f, day: e.target.value } })}
+                className="w-20 bg-[#0a1a33] border border-slate-600 rounded px-2 py-1.5 text-white" />
+              <button className="bg-cyan-700 text-white px-3 py-1.5 rounded-lg"
+                onClick={() => {
+                  const amount = parseFloat(f.amount), day = parseInt(f.day, 10)
+                  if (!(amount > 0) || !(day >= 1 && day <= 31)) return
+                  setReminder(goal.id, { amount, day, lastContribMonth: r?.lastContribMonth ?? null })
+                  const next = { ...reminderForm }; delete next[goal.id]; setReminderForm(next)
+                }}>
+                {es ? 'Guardar' : 'Save'}
+              </button>
+              <button className="text-slate-400"
+                onClick={() => { const next = { ...reminderForm }; delete next[goal.id]; setReminderForm(next) }}>
+                {es ? 'Cancelar' : 'Cancel'}
+              </button>
+              <span className="w-full text-slate-500">
+                {es ? 'Tú fijas monto y día; la app no asume ninguno. Se guarda en este dispositivo.'
+                    : 'You set the amount and day; the app assumes neither. Saved on this device.'}
+              </span>
+            </div>
+          )
+        })()}
       </div>
     )
   }
@@ -286,7 +358,7 @@ export default function Goals() {
               className="border rounded px-3 py-2 bg-[#0a1a33] text-white" />
             <input type="date" value={formData.deadline}
               onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
-              className="border rounded px-3 py-2 bg-[#0a1a33] text-white" required />
+              className="border rounded px-3 py-2 bg-[#0a1a33] text-white" />
             <select value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })}
               className="border rounded px-3 py-2 bg-[#0a1a33] text-white" required>
               <option value="">{es ? 'Categoría' : 'Category'}</option>
@@ -323,6 +395,82 @@ export default function Goals() {
           </form>
         </div>
       )}
+
+
+      {(() => {
+        if (!floor || (!floor.hasItems && floor.monthIncome <= 0)) return null
+        const hasEmergency = active.some(g => /emergencia|emergency/i.test(g.name) || g.category === 'emergency_fund')
+        if (hasEmergency) return null
+        const months = [1, 3, 6, 12]
+        const visible = months.filter(m => !dismissed.includes(`emergency-${m}`))
+        if (floor.missing.length === 0 && floor.total > 0 && visible.length === 0) return null
+        return (
+          <section className="bg-[#0a1a33] border border-cyan-300/30 rounded-2xl p-5 mb-6">
+            <h2 className="text-lg font-bold text-cyan-200 mb-1">💡 {es ? 'Metas sugeridas para ti' : 'Suggested goals for you'}</h2>
+            {floor.total > 0 && floor.missing.length === 0 ? (
+              <>
+                <p className="text-slate-200 text-sm mb-4">
+                  {es
+                    ? <>Tu piso mensual —tus pagos mínimos— es <b>{money(floor.total)}/mes</b>. Un fondo de emergencia se mide en meses de ese piso. La app sugiere; tú decides si creas alguna y por cuánto.</>
+                    : <>Your monthly floor —your minimum payments— is <b>{money(floor.total)}/mo</b>. An emergency fund is measured in months of that floor. The app suggests; you decide whether to create one and for how much.</>}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  {visible.map(m => {
+                    const amount = Math.round(floor.total * m)
+                    const label = m === 12
+                      ? (es ? 'Fondo de emergencia · 1 año' : 'Emergency fund · 1 year')
+                      : (es ? `Fondo de emergencia · ${m} ${m === 1 ? 'mes' : 'meses'}` : `Emergency fund · ${m} ${m === 1 ? 'month' : 'months'}`)
+                    return (
+                      <div key={m} className="bg-[#0e2140] rounded-xl p-4">
+                        <p className="text-white font-semibold text-sm">{label}</p>
+                        <p className="text-cyan-300 text-2xl font-bold mt-1">{money(amount)}</p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          {m === 1
+                            ? (es ? 'Un mes de respiro si algo se tuerce.' : 'One month of breathing room if something goes wrong.')
+                            : m === 3
+                              ? (es ? 'El colchón clásico de tres meses.' : 'The classic three-month cushion.')
+                              : m === 6
+                                ? (es ? 'Medio año cubierto, sin tocar tarjetas.' : 'Half a year covered, without touching cards.')
+                                : (es ? 'Un año entero de piso cubierto. La meta grande.' : 'A full year of floor covered. The big goal.')}
+                        </p>
+                        <div className="flex flex-wrap gap-2 mt-3">
+                          <button className="bg-green-600 text-white text-sm px-3 py-1.5 rounded-lg hover:bg-green-700"
+                            onClick={() => {
+                              setEditingId(null)
+                              setFormData({ ...initialForm, name: label, target_amount: String(amount), category: 'emergency_fund' })
+                              setShowForm(true)
+                              window.scrollTo({ top: 0, behavior: 'smooth' })
+                            }}>
+                            {es ? 'Crear esta meta' : 'Create this goal'}
+                          </button>
+                          <button className="text-slate-400 text-sm px-2 py-1.5"
+                            onClick={() => dismissSuggestion(`emergency-${m}`)}>
+                            {es ? 'No me interesa' : 'Not interested'}
+                          </button>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-2">
+                          {es ? 'Se abre el formulario editable: ajusta monto o fecha antes de guardar. Nada se crea sin tu sí.'
+                              : 'Opens the editable form: adjust amount or date before saving. Nothing is created without your yes.'}
+                        </p>
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            ) : (
+              <p className="text-slate-200 text-sm">
+                {floor.missing.length > 0
+                  ? (es
+                    ? <>Para sugerirte un fondo de emergencia con tu cifra real falta el pago mínimo de <b>{floor.missing.join(', ')}</b>. Complétalo en Tarjetas o Deudas y te calculo 1, 3, 6 y 12 meses de tu piso, sin inventar montos.</>
+                    : <>To suggest an emergency fund with your real number, the minimum payment is missing for <b>{floor.missing.join(', ')}</b>. Add it in Cards or Debts and I will calculate 1, 3, 6 and 12 months of your floor, without inventing amounts.</>)
+                  : (es
+                    ? 'Registra tus tarjetas o deudas con su pago mínimo y te sugiero un fondo de emergencia medido en meses de tu piso mensual, sin inventar montos.'
+                    : 'Log your cards or debts with their minimum payment and I will suggest an emergency fund measured in months of your monthly floor, without inventing amounts.')}
+              </p>
+            )}
+          </section>
+        )
+      })()}
 
       {goals.length === 0 ? (
         <div className="bg-[#0e2140] rounded-2xl p-8 text-center text-slate-300">
