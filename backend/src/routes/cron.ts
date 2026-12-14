@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express'
 import { processDueSubscriptions } from './subscriptions.js'
+import { processRetentionEmails } from '../services/retention.js'
 
 const router = Router()
 
@@ -23,5 +24,24 @@ async function handler(req: Request, res: Response) {
 
 router.get('/process-subscriptions', handler)
 router.post('/process-subscriptions', handler)
+
+async function retentionHandler(req: Request, res: Response) {
+  const secret = process.env.CRON_SECRET
+  if (!secret) return res.status(503).json({ error: 'not-configured' })
+  if (req.headers.authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ error: 'Unauthorized' })
+  }
+  try {
+    const result = await processRetentionEmails()
+    if (!result.configured) return res.status(503).json({ error: 'not-configured' })
+    res.json({ success: true, ...result })
+  } catch (error: any) {
+    console.error('Cron retention error:', error)
+    res.status(500).json({ error: error.message })
+  }
+}
+
+router.get('/retention-emails', retentionHandler)
+router.post('/retention-emails', retentionHandler)
 
 export default router
