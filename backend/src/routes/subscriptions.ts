@@ -31,25 +31,26 @@ function advance(date: Date, cycle: string, anchorDay: number) {
 // Idempotente ante llamadas simultáneas (Dashboard y Suscripciones llaman a
 // la vez, o dos pestañas): la fecha se "reclama" con un update condicional
 // antes de cobrar; solo quien gana el reclamo crea transacciones.
-router.post('/process-due', async (req: AuthRequest, res: Response) => {
-  try {
-    if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' })
-    const profileId = req.user.profile_id
+// Procesa suscripciones vencidas; sin profileId procesa TODOS los usuarios
+// (cron en la nube). Misma lógica atómica para lazy y cron, sin duplicar.
+export async function processDueSubscriptions(profileId?: string): Promise<number> {
     const todayStr = new Date().toISOString().split('T')[0]
     const today = parseDate(todayStr)
 
-    const { data: subs, error } = await supabase
+    let query = supabase
       .from('subscriptions')
       .select('*')
-      .eq('profile_id', profileId)
       .eq('status', 'active')
       .eq('auto_charge', true)
       .not('card_id', 'is', null)
       .lte('next_billing_date', todayStr)
+    if (profileId) query = query.eq('profile_id', profileId)
+    const { data: subs, error } = await query
     if (error) throw error
 
     let processed = 0
     for (const sub of subs || []) {
+      const profileId = sub.profile_id
       const anchorDay = parseDate(sub.next_billing_date).getUTCDate()
       const chargeDates: string[] = []
       let next = parseDate(sub.next_billing_date)
@@ -129,6 +130,13 @@ router.post('/process-due', async (req: AuthRequest, res: Response) => {
       }
       processed += chargeDates.length
     }
+    return processed
+}
+
+router.post('/process-due', async (req: AuthRequest, res: Response) => {
+  try {
+    if (!req.user?.id) return res.status(401).json({ error: 'Unauthorized' })
+    const processed = await processDueSubscriptions(req.user.profile_id)
     res.json({ success: true, processed })
   } catch (error: any) {
     console.error('Process subscriptions error:', error)

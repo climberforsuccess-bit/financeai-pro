@@ -10,6 +10,7 @@ import aiRoutes from './routes/aiRoutes.js'
 import subscriptionsRoutes from './routes/subscriptions.js'
 import welcomeRoutes from './routes/welcome.js'
 import assetsRoutes from './routes/assets.js'
+import cronRoutes from './routes/cron.js'
 import { authMiddleware } from './middleware/auth.js'
 import { initializeSupabase } from './utils/supabase.js'
 
@@ -54,6 +55,7 @@ app.use((req, res, next) =>
     app.use('/api/subscriptions', authMiddleware, subscriptionsRoutes)
     app.use('/api/welcome', authMiddleware, welcomeRoutes)
     app.use('/api/assets', authMiddleware, assetsRoutes)
+    app.use('/api/cron', cronRoutes)
 
     app.get('/health', (req, res) => {
       res.json({ status: 'OK' })
