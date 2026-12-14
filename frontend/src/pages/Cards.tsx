@@ -3,7 +3,7 @@ import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import CardModal from '../components/CardModal'
 import apiClient from '../services/apiClient'
-import { upcomingDues } from '../lib/cardDue'
+import { upcomingDues, cardDueInfo, cardStatementInfo } from '../lib/cardDue'
 
 interface Card {
   id: string
@@ -257,7 +257,7 @@ export default function Cards() {
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {dues.map(({ card, due }) => {
+                  {dues.map(({ card, due, statement }) => {
                     const urgent = due.overdue || due.daysLeft <= 3
                     const soon = !urgent && due.daysLeft <= 7
                     const fecha = due.date.toLocaleDateString(language === 'es' ? 'es-US' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -266,13 +266,24 @@ export default function Cards() {
                       : due.daysLeft === 0
                         ? (language === 'es' ? 'vence hoy' : 'due today')
                         : (language === 'es' ? `en ${due.daysLeft} día(s)` : `in ${due.daysLeft} day(s)`)
+                    const cortePronto = statement && statement.daysLeft <= 7
+                    const fechaCorte = statement?.date.toLocaleDateString(language === 'es' ? 'es-US' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' })
                     return (
-                      <div key={card.id} className={`rounded-lg px-4 py-3 text-sm border flex flex-wrap justify-between gap-2 ${urgent ? 'bg-red-500/15 border-red-400/40 text-red-200' : soon ? 'bg-amber-500/15 border-amber-400/40 text-amber-200' : 'bg-white/5 border-white/10 text-slate-200'}`}>
-                        <span><b>{card.name}</b> · {fecha} · {falta}</span>
-                        <span>
-                          {language === 'es' ? 'Mínimo' : 'Minimum'} <b>${(Number(card.minimum_payment) || 0).toFixed(2)}</b>
-                          {' · '}{language === 'es' ? 'Saldo' : 'Balance'} <b>${(Number(card.balance) || 0).toFixed(2)}</b>
-                        </span>
+                      <div key={card.id} className={`rounded-lg px-4 py-3 text-sm border ${urgent ? 'bg-red-500/15 border-red-400/40 text-red-200' : soon ? 'bg-amber-500/15 border-amber-400/40 text-amber-200' : 'bg-white/5 border-white/10 text-slate-200'}`}>
+                        <div className="flex flex-wrap justify-between gap-2">
+                          <span><b>{card.name}</b> · {fecha} · {falta}</span>
+                          <span>
+                            {language === 'es' ? 'Mínimo' : 'Minimum'} <b>${(Number(card.minimum_payment) || 0).toFixed(2)}</b>
+                            {' · '}{language === 'es' ? 'Saldo' : 'Balance'} <b>${(Number(card.balance) || 0).toFixed(2)}</b>
+                          </span>
+                        </div>
+                        {cortePronto && (
+                          <p className="text-xs opacity-80 mt-1">
+                            {language === 'es'
+                              ? `Corte${statement.estimated ? ' estimado' : ''}: ${fechaCorte} (${statement.daysLeft === 0 ? 'hoy' : `en ${statement.daysLeft} día(s)`}) — paga antes para que reporten menos saldo.`
+                              : `Statement closing${statement.estimated ? ' (estimated)' : ''}: ${fechaCorte} (${statement.daysLeft === 0 ? 'today' : `in ${statement.daysLeft} day(s)`}) — pay before it so a lower balance gets reported.`}
+                          </p>
+                        )}
                       </div>
                     )
                   })}
@@ -312,7 +323,7 @@ export default function Cards() {
                 <div
                   key={card.id}
                   className={`rounded-2xl p-6 flex flex-col justify-between shadow-lg transition hover:shadow-xl relative overflow-hidden group ${
-                    isCredit ? 'h-72' : 'h-56'
+                    isCredit ? 'min-h-72' : 'h-56'
                   }`}
                   style={{ backgroundColor: card.color }}
                 >
@@ -397,6 +408,26 @@ export default function Cards() {
                           {language === 'es' ? 'Interés est.' : 'Est. interest'} ${((Number(card.balance) || 0) * (Number(card.apr) || 0) / 1200).toFixed(2)}/{language === 'es' ? 'mes' : 'mo'}
                         </p>
                       </div>
+
+                      {card.due_day && (() => {
+                        const due = cardDueInfo(Number(card.due_day))
+                        const statement = cardStatementInfo(card)
+                        const fmt = (d: Date) => d.toLocaleDateString(language === 'es' ? 'es-US' : 'en-US', { day: 'numeric', month: 'long' })
+                        return (
+                          <div className="relative z-10 mt-4 mb-10 space-y-1 text-xs" style={{ color: textColor }}>
+                            {statement && (
+                              <p className="opacity-90">
+                                <b>{language === 'es' ? 'Corte' : 'Statement closing'}{statement.estimated ? (language === 'es' ? ' estimado' : ' (estimated)') : ''}: {fmt(statement.date)}</b>
+                                {' — '}{language === 'es' ? 'paga antes para que reporten menos saldo' : 'pay before it so a lower balance gets reported'}
+                              </p>
+                            )}
+                            <p className="opacity-90">
+                              <b>{language === 'es' ? 'Vencimiento' : 'Due date'}: {fmt(due.date)}</b>
+                              {' — '}{language === 'es' ? 'paga antes para evitar el cargo por pago tarde' : 'pay before it to avoid the late fee'}
+                            </p>
+                          </div>
+                        )
+                      })()}
                     </>
                   ) : (
                     <div className="relative z-10 flex flex-col text-center" style={{ color: textColor }}>

@@ -226,7 +226,7 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
                   placeholder="1–31" disabled={isLoading} />
               </div>
               <p className="col-span-3 text-xs text-slate-400 -mt-2">
-                {es ? 'Opcional. Con el día de vencimiento la tarjeta entra al calendario y recibes aviso 3 días antes.' : 'Optional. With a due day the card joins the calendar and you get an alert 3 days before.'}
+                {es ? 'Opcional. Con el día de vencimiento la tarjeta entra al calendario y recibes aviso 3 días antes. Día de corte: si no lo sabes, déjalo vacío; lo estimamos 21 días antes del vencimiento.' : 'Optional. With a due day the card joins the calendar and you get an alert 3 days before. Statement day: if you don\'t know it, leave it blank; we estimate it 21 days before the due date.'}
               </p>
             </div>
           )}
