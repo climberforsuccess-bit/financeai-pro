@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import apiClient from '../services/apiClient'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import LanguageToggle from '../components/LanguageToggle'
@@ -8,6 +10,33 @@ export default function Settings() {
   const { t, language } = useLanguage()
   const plan = usePlan()
   const es = language === 'es'
+  const [promoCode, setPromoCode] = useState('')
+  const [promoMsg, setPromoMsg] = useState('')
+  const [promoBusy, setPromoBusy] = useState(false)
+
+  const redeem = async () => {
+    if (!promoCode.trim()) return
+    setPromoBusy(true)
+    setPromoMsg('')
+    try {
+      const r = await apiClient.post('/api/promo/redeem', {
+        code: promoCode.trim(),
+      })
+      const until = new Date(r.data.proUntil).toLocaleDateString(
+        es ? 'es' : 'en',
+      )
+      setPromoMsg(
+        es
+          ? `¡Listo! Tu Pro queda activo hasta el ${until}. Recarga la página para verlo.`
+          : `Done! Your Pro is active until ${until}. Reload the page to see it.`,
+      )
+      setPromoCode('')
+    } catch {
+      setPromoMsg(es ? 'Código no válido.' : 'Invalid code.')
+    } finally {
+      setPromoBusy(false)
+    }
+  }
 
   // Delimitación Gratis vs Pro (13-dic-2026). Sin precio inventado:
   // el precio de lanzamiento aún no se anuncia.
@@ -110,6 +139,27 @@ export default function Settings() {
               ))}
             </tbody>
           </table>
+        </div>
+        <div className="mt-5 border-t border-white/10 pt-4">
+          <label className="text-sm font-medium text-slate-200">
+            {es ? '¿Tienes un código?' : 'Have a code?'}
+          </label>
+          <div className="flex gap-2 mt-2">
+            <input
+              value={promoCode}
+              onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+              placeholder="XXXX-XXXX-XXXX"
+              className="flex-1 min-w-0 bg-[#081426] text-white rounded-lg px-3 py-2 font-mono"
+            />
+            <button
+              disabled={promoBusy || !promoCode.trim()}
+              onClick={redeem}
+              className="bg-cyan-300 text-[#081426] font-bold px-4 py-2 rounded-lg hover:bg-cyan-200 disabled:opacity-50"
+            >
+              {es ? 'Redimir' : 'Redeem'}
+            </button>
+          </div>
+          {promoMsg && <p className="mt-2 text-sm text-cyan-200">{promoMsg}</p>}
         </div>
         {plan === 'free' && (
           <p className="mt-4 text-sm text-cyan-200">

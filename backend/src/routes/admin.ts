@@ -1,6 +1,7 @@
 import { Router, Response, NextFunction } from 'express'
 import { supabase } from '../lib/supabase.js'
 import { AuthRequest } from '../middleware/auth.js'
+import { generatePromoCode } from './promo.js'
 
 // Panel de administración (14-dic-2026): solo lectura + activar/quitar Pro
 // a mano. La autoridad es esta lista del backend; el frontend solo decide
@@ -162,5 +163,87 @@ router.post('/set-plan', async (req: AuthRequest, res: Response) => {
     res.status(500).json({ error: 'Set plan failed' })
   }
 })
+
+// Códigos promocionales: el servidor genera el código al azar
+// (XXXX-XXXX-XXXX sin caracteres ambiguos); el admin solo elige
+// meses, usos, vencimiento y un prefijo corto opcional.
+router.post('/promo-codes', async (req: AuthRequest, res: Response) => {
+  try {
+    const months = Number(req.body?.months)
+    const maxUses = Number(req.body?.maxUses)
+    if (![1, 3, 6].includes(months)) {
+      return res.status(400).json({ error: 'months must be 1, 3 or 6' })
+    }
+    if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 10000) {
+      return res.status(400).json({ error: 'maxUses must be 1-10000' })
+    }
+    let expiresAt: string | null = null
+    if (req.body?.expiresAt) {
+      const d = new Date(req.body.expiresAt)
+      if (isNaN(d.getTime())) {
+        return res.status(400).json({ error: 'expiresAt invalid' })
+      }
+      expiresAt = d.toISOString()
+    }
+
+    // Reintenta si el azar choca con un código existente (unique).
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const code = generatePromoCode(req.body?.prefix)
+      const { data, error } = await supabase
+        .from('promo_codes')
+        .insert({ code, months, max_uses: maxUses, expires_at: expiresAt })
+        .select('id, code, months, max_uses, uses, expires_at, active, created_at')
+        .single()
+      if (!error && data) return res.status(201).json(data)
+      if (error && error.code !== '23505') throw error
+    }
+    res.status(500).json({ error: 'Could not generate code' })
+  } catch (error: any) {
+    console.error('❌ Admin promo create error:', error)
+    res.status(500).json({ error: 'Create promo code failed' })
+  }
+})
+
+router.get('/promo-codes', async (_req: AuthRequest, res: Response) => {
+  try {
+    const { data, error } = await supabase
+      .from('promo_codes')
+      .select('id, code, months, max_uses, uses, expires_at, active, created_at')
+      .order('created_at', { ascending: false })
+      .limit(100)
+    if (error) {
+      // Tabla aún no creada (migración pendiente): lista vacía.
+      if (error.code === 'PGRST205' || error.code === '42P01') {
+        return res.json({ codes: [], migrationPending: true })
+      }
+      throw error
+    }
+    res.json({ codes: data || [] })
+  } catch (error: any) {
+    console.error('❌ Admin promo list error:', error)
+    res.status(500).json({ error: 'List promo codes failed' })
+  }
+})
+
+router.post(
+  '/promo-codes/:id/deactivate',
+  async (req: AuthRequest, res: Response) => {
+    try {
+      const { data, error } = await supabase
+        .from('promo_codes')
+        .update({ active: false })
+        .eq('id', req.params.id)
+        .select('id, code, active')
+      if (error) throw error
+      if (!data || data.length === 0) {
+        return res.status(404).json({ error: 'Code not found' })
+      }
+      res.json(data[0])
+    } catch (error: any) {
+      console.error('❌ Admin promo deactivate error:', error)
+      res.status(500).json({ error: 'Deactivate failed' })
+    }
+  },
+)
 
 export default router
