@@ -6,8 +6,8 @@ import {
   deterministicInsights,
   validateInsights,
 } from '../services/financialContext.js'
-import { aiConfigured, generateInsightsFromFacts, scanReceiptImage } from '../services/openaiService.js'
-import { consumeAiQuota } from '../services/planLimits.js'
+import { aiConfigured, ChatTurn, generateChatReply, generateInsightsFromFacts, scanReceiptImage } from '../services/openaiService.js'
+import { consumeAiQuota, getPlan } from '../services/planLimits.js'
 
 const router = Router()
 
@@ -136,6 +136,88 @@ router.post('/scan-receipt', express.json({ limit: '8mb' }), async (req: AuthReq
   } catch (error) {
     console.error('Scan Receipt Error:', error)
     return res.status(500).json({ error: err('No se pudo analizar el recibo. Inténtalo de nuevo.', 'Could not analyze the receipt. Try again.') })
+  }
+})
+
+// Chat IA (plan Pro): pregunta libre sobre los datos del usuario. El modelo
+// solo explica los hechos del Context Builder; la respuesta pasa por el
+// candado Validation y, si trae cifras inventadas, se sirve el fallback
+// determinista del Action Center. Consume cuota 'insights' (Pro 10/día).
+router.post('/chat', async (req: AuthRequest, res: Response) => {
+  const language = (req.query.lang as 'en' | 'es') || 'es'
+  const err = (es: string, en: string) => (language === 'es' ? es : en)
+  try {
+    const profileId = req.user?.profile_id
+    if (!profileId) return res.status(401).json({ error: 'Unauthorized' })
+
+    const { message, history } = req.body || {}
+    if (!message || typeof message !== 'string' || !message.trim()) {
+      return res.status(400).json({ error: err('Escribe una pregunta.', 'Write a question.') })
+    }
+    const cleanMessage = message.trim().slice(0, 1000)
+    const cleanHistory: ChatTurn[] = (Array.isArray(history) ? history : [])
+      .filter((h: any) => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim())
+      .slice(-6)
+      .map((h: any) => ({ role: h.role, content: h.content.trim().slice(0, 1000) }))
+
+    const plan = await getPlan(profileId)
+    if (plan !== 'pro') {
+      return res.status(403).json({
+        error: err(
+          'El chat IA es parte del plan Pro. En el plan gratis tienes tus insights diarios y el escáner de recibos.',
+          'AI chat is part of the Pro plan. The free plan includes your daily insights and the receipt scanner.',
+        ),
+        code: 'pro-required',
+        plan,
+      })
+    }
+
+    const facts = await buildFinancialContext(profileId)
+    const actions = buildActionCenter(facts, language)
+    const fallbackReply = actions.length
+      ? actions.slice(0, 2).map((a) => `${a.title}. ${a.detail}`).join('\n')
+      : err(
+          'Todavía no tengo datos suficientes en tu cuenta para responder eso. Registra tus deudas, tarjetas o transacciones y vuelve a preguntar.',
+          'I do not have enough data in your account to answer that yet. Register your debts, cards or transactions and ask again.',
+        )
+
+    if (!aiConfigured()) {
+      return res.json({ reply: fallbackReply, source: 'deterministic', reason: 'ai-not-configured', plan })
+    }
+
+    const quota = await consumeAiQuota(profileId, 'insights')
+    if (!quota.allowed) {
+      return res.status(429).json({
+        error: err(
+          `Llegaste a tus ${quota.limit} consultas IA de hoy. Mañana se renuevan.`,
+          `You reached your ${quota.limit} AI queries for today. They renew tomorrow.`,
+        ),
+        code: 'daily-limit',
+        plan: quota.plan,
+        limit: quota.limit,
+        remaining: 0,
+      })
+    }
+
+    try {
+      const reply = await generateChatReply(facts, actions, cleanMessage, cleanHistory, language)
+      const validation = validateInsights(
+        [{ title: '', message: reply, priority: 'medium' }],
+        facts,
+        actions,
+      )
+      if (!validation.ok) {
+        console.warn('Validation rechazó respuesta de chat con cifras inventadas:', validation.invented)
+        return res.json({ reply: fallbackReply, source: 'deterministic', reason: 'validation-rejected', plan, remaining: quota.remaining })
+      }
+      return res.json({ reply, source: 'ai', plan, remaining: quota.remaining })
+    } catch (aiError) {
+      console.error('AI Chat Error:', aiError)
+      return res.json({ reply: fallbackReply, source: 'deterministic', reason: 'ai-error', plan, remaining: quota.remaining })
+    }
+  } catch (error) {
+    console.error('AI Chat Error:', error)
+    res.status(500).json({ error: err('No se pudo responder. Inténtalo de nuevo.', 'Could not answer. Try again.') })
   }
 })
 

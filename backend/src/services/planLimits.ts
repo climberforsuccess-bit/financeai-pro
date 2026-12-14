@@ -46,7 +46,7 @@ function usageMonthStart(): string {
   return usageDay().slice(0, 8) + '01'
 }
 
-async function getPlan(profileId: string): Promise<Plan> {
+export async function getPlan(profileId: string): Promise<Plan> {
   try {
     const supabase = getSupabase()
     const { data, error } = await supabase
