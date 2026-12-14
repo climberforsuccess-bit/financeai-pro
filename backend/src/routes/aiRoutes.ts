@@ -7,25 +7,13 @@ import {
   validateInsights,
 } from '../services/financialContext.js'
 import { aiConfigured, generateInsightsFromFacts, scanReceiptImage } from '../services/openaiService.js'
+import { consumeAiQuota } from '../services/planLimits.js'
 
 const router = Router()
 
-// Tope de gasto del board: máximo de llamadas al modelo por usuario y día.
-// Al llegar al tope no hay error seco: se sirven los insights deterministas.
-const DAILY_LIMIT = Number(process.env.AI_DAILY_LIMIT_PER_USER || 5)
-const usage = new Map<string, { day: string; count: number }>()
-
-function consumeQuota(profileId: string): boolean {
-  const day = new Date().toISOString().slice(0, 10)
-  const entry = usage.get(profileId)
-  if (!entry || entry.day !== day) {
-    usage.set(profileId, { day, count: 1 })
-    return true
-  }
-  if (entry.count >= DAILY_LIMIT) return false
-  entry.count += 1
-  return true
-}
+// Topes por plan (Gratis/Pro) en services/planLimits.ts, con conteo
+// persistente en Supabase. Al llegar al tope de insights no hay error
+// seco: se sirven los insights deterministas.
 
 // Financial Action Center: determinista, sin costo de modelo.
 router.get('/action-center', async (req: AuthRequest, res: Response) => {
@@ -56,8 +44,17 @@ router.post('/dashboard-insights', async (req: AuthRequest, res: Response) => {
     if (!aiConfigured()) {
       return res.json({ insights: fallback, actions, facts, source: 'deterministic', reason: 'ai-not-configured' })
     }
-    if (!consumeQuota(profileId)) {
-      return res.json({ insights: fallback, actions, facts, source: 'deterministic', reason: 'daily-limit' })
+    const quota = await consumeAiQuota(profileId, 'insights')
+    if (!quota.allowed) {
+      return res.json({
+        insights: fallback,
+        actions,
+        facts,
+        source: 'deterministic',
+        reason: 'daily-limit',
+        plan: quota.plan,
+        limit: quota.limit,
+      })
     }
 
     try {
@@ -80,19 +77,8 @@ router.post('/dashboard-insights', async (req: AuthRequest, res: Response) => {
 
 // Engine 5: escáner de recibos. La imagen no se guarda en ningún lado;
 // solo se extraen los datos y el usuario confirma antes de guardar.
-const SCAN_LIMIT = Number(process.env.SCAN_DAILY_LIMIT_PER_USER || 10)
-const scanUsage = new Map<string, { day: string; count: number }>()
-function consumeScanQuota(profileId: string): boolean {
-  const day = new Date().toISOString().slice(0, 10)
-  const entry = scanUsage.get(profileId)
-  if (!entry || entry.day !== day) {
-    scanUsage.set(profileId, { day, count: 1 })
-    return true
-  }
-  if (entry.count >= SCAN_LIMIT) return false
-  entry.count += 1
-  return true
-}
+// Cada análisis cuenta contra el tope del plan (Gratis 2/día y 20/mes, Pro 10/día),
+// también si la foto no resulta ser un recibo: el modelo ya se pagó.
 
 router.post('/scan-receipt', express.json({ limit: '8mb' }), async (req: AuthRequest, res: Response) => {
   const language = (req.query.lang as 'en' | 'es') || 'es'
@@ -111,15 +97,42 @@ router.post('/scan-receipt', express.json({ limit: '8mb' }), async (req: AuthReq
     if (!aiConfigured()) {
       return res.status(503).json({ error: err('El escáner no está configurado todavía.', 'Scanner is not configured yet.') })
     }
-    if (!consumeScanQuota(profileId)) {
-      return res.status(429).json({ error: err('Llegaste al tope diario de escaneos. Inténtalo mañana o registra el gasto a mano.', 'Daily scan limit reached. Try tomorrow or enter the expense manually.') })
+    const quota = await consumeAiQuota(profileId, 'scan')
+    if (!quota.allowed) {
+      const message = quota.plan === 'free' && quota.blockedBy === 'monthly'
+        ? err(
+            `Llegaste a tus ${quota.monthlyLimit} escaneos gratis de este mes. Se renuevan el día 1; mientras, registra el gasto a mano. En Pro los escaneos son ilimitados.`,
+            `You reached your ${quota.monthlyLimit} free scans for this month. They renew on the 1st; meanwhile, enter the expense manually. Pro scans are unlimited.`,
+          )
+        : quota.plan === 'free'
+        ? err(
+            `Llegaste a tus ${quota.limit} escaneos gratis de hoy. Mañana se renuevan; mientras, registra el gasto a mano. En Pro los escaneos son ilimitados.`,
+            `You reached your ${quota.limit} free scans for today. They renew tomorrow; meanwhile, enter the expense manually. Pro scans are unlimited.`,
+          )
+        : err(
+            `Llegaste al tope de uso justo de ${quota.limit} escaneos de hoy. Mañana se renueva.`,
+            `You reached today's fair-use limit of ${quota.limit} scans. It renews tomorrow.`,
+          )
+      return res.status(429).json({
+        error: message,
+        code: quota.blockedBy === 'monthly' ? 'monthly-scan-limit' : 'daily-scan-limit',
+        plan: quota.plan,
+        limit: quota.limit,
+        remaining: 0,
+      })
     }
     const data = await scanReceiptImage(image_base64, mime_type)
     if (!data.is_receipt) {
       return res.status(422).json({ error: err('Eso no parece un recibo. Prueba con una foto clara del recibo completo.', 'That does not look like a receipt. Try a clear photo of the full receipt.') })
     }
     // amount puede venir null: el frontend pide completarlo, nunca se inventa.
-    return res.json({ success: true, data })
+    return res.json({
+      success: true,
+      data,
+      plan: quota.plan,
+      limit: quota.limit,
+      remaining: quota.remaining,
+    })
   } catch (error) {
     console.error('Scan Receipt Error:', error)
     return res.status(500).json({ error: err('No se pudo analizar el recibo. Inténtalo de nuevo.', 'Could not analyze the receipt. Try again.') })
