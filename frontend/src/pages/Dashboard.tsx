@@ -5,6 +5,7 @@ import LanguageToggle from '../components/LanguageToggle'
 import apiClient from '../services/apiClient'
 import { Link } from 'react-router-dom'
 import { upcomingDues } from '../lib/cardDue'
+import { useFreedMinimumChoice } from '../lib/freedMinimum'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
@@ -15,6 +16,8 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [data, setData] = useState<any>(null)
+  // La app no asume el destino del mínimo liberado: decide la persona.
+  const [freedChoice] = useFreedMinimumChoice()
 
   useEffect(() => {
     if (!session?.access_token) return
@@ -75,18 +78,31 @@ export default function Dashboard() {
   ]
   const totalDebt = items.reduce((s, i) => s + i.balance, 0)
 
-  // Héroe: proyección pagando mínimos registrados, con interés (mismo motor que Reportes).
+  // Héroe: proyección pagando mínimos registrados, con interés.
+  // El mínimo liberado solo ataca la siguiente deuda si la persona
+  // así lo decidió; si va a su meta o aún no decide, no se recicla.
   let payoffMonths: number | null = null
   const missingMinimums = items.filter(i => i.minimum <= 0)
   if (items.length > 0 && missingMinimums.length === 0) {
     const sim = items.map(i => ({ ...i }))
+    const totalMinimums = sim.reduce((sum, b) => sum + b.minimum, 0)
     let months = 0
     while (sim.some(b => b.balance > 0) && months < 600) {
       months++
       for (const b of sim) {
-        if (b.balance <= 0) continue
-        b.balance += b.balance * (b.apr / 100 / 12)
-        b.balance = Math.max(0, b.balance - b.minimum)
+        if (b.balance > 0) b.balance += b.balance * (b.apr / 100 / 12)
+      }
+      let remaining = totalMinimums
+      for (const b of sim) {
+        if (b.balance <= 0 || remaining <= 0) continue
+        const pay = Math.min(b.minimum, b.balance, remaining)
+        b.balance -= pay
+        remaining -= pay
+      }
+      if (freedChoice === 'next-debt' && remaining > 0) {
+        const target = [...sim].filter(b => b.balance > 0)
+          .sort((a, b) => b.apr - a.apr || b.balance * b.apr - a.balance * a.apr)[0]
+        if (target) target.balance = Math.max(0, target.balance - remaining)
       }
     }
     if (months < 600) payoffMonths = months
@@ -148,6 +164,16 @@ export default function Dashboard() {
             <p className="text-slate-300 mt-2">
               {es ? `Faltan ${payoffMonths} meses pagando tus mínimos · Deuda total ${money(totalDebt)}`
                   : `${payoffMonths} months to go paying your minimums · Total debt ${money(totalDebt)}`}
+            </p>
+            <p className="text-slate-400 mt-1 text-sm">
+              {freedChoice === 'next-debt'
+                ? (es ? 'Según tu decisión, el mínimo liberado ataca la siguiente deuda.'
+                      : 'Per your decision, the freed minimum attacks the next debt.')
+                : freedChoice === 'goal'
+                  ? (es ? 'Según tu decisión, el mínimo liberado va a tu meta: esta fecha no lo recicla a otra deuda.'
+                        : 'Per your decision, the freed minimum goes to your goal: this date does not roll it into another debt.')
+                  : (es ? 'Sin reciclar mínimos liberados, porque aún no decides qué hacer con ese dinero. Escógelo en Deudas o Metas.'
+                        : 'Freed minimums are not rolled over, because you have not decided what to do with that money yet. Choose in Debts or Goals.')}
             </p>
           </>
         ) : (

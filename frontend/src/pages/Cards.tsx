@@ -6,6 +6,7 @@ import CardModal from '../components/CardModal'
 import apiClient from '../services/apiClient'
 import { upcomingDues, cardDueInfo, cardStatementInfo } from '../lib/cardDue'
 import AIChatBox from '../components/AIChatBox'
+import DebtFreedCelebration from '../components/DebtFreedCelebration'
 import { X } from 'lucide-react'
 
 interface Card {
@@ -101,6 +102,7 @@ export default function Cards() {
   const [activeTab, setActiveTab] = useState<'all' | 'credit' | 'debit'>('all')
   const [flipped, setFlipped] = useState<Record<string, boolean>>({})
   const [payCard, setPayCard] = useState<Card | null>(null)
+  const [celebration, setCelebration] = useState<{ name: string; freed: number; id: string } | null>(null)
   const [payAmount, setPayAmount] = useState('')
   const [paying, setPaying] = useState(false)
   const [aiCard, setAiCard] = useState<Card | null>(null)
@@ -190,7 +192,10 @@ export default function Cards() {
         date: dateKeyInTimezone(), type: 'expense',
         payment_method: 'card_payment', card_id: payCard.id,
       })
+      const paidOff = amount >= (Number(payCard.balance) || 0) - 0.01
+      const freedInfo = paidOff ? { name: payCard.name, freed: Number(payCard.minimum_payment) || 0, id: payCard.id } : null
       setPayCard(null); setPayAmount(''); await loadCards()
+      if (freedInfo) setCelebration(freedInfo)
     } catch (err: any) { setError(err.response?.data?.error || err.message || 'Error') }
     finally { setPaying(false) }
   }
@@ -605,6 +610,11 @@ export default function Cards() {
               </div>
             </form>
           </div>
+        )}
+
+        {celebration && (
+          <DebtFreedCelebration es={language === 'es'} name={celebration.name} freedMonthly={celebration.freed}
+            excludeId={celebration.id} onClose={() => setCelebration(null)} />
         )}
 
         {aiCard && (

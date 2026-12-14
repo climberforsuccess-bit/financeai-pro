@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import DebtDetailModal from '../components/DebtDetailModal'
+import FreedMinimumSelector from '../components/FreedMinimumSelector'
+import DebtFreedCelebration from '../components/DebtFreedCelebration'
+import { useFreedMinimumChoice } from '../lib/freedMinimum'
 import apiClient from '../services/apiClient'
 import {
   calculateAvalancheStrategy,
@@ -65,6 +68,10 @@ export default function Debts() {
   const [payDate, setPayDate] = useState(new Date().toISOString().split('T')[0])
   const [paying, setPaying] = useState(false)
   const [extraMonthly, setExtraMonthly] = useState(200)
+  // La app no asume el destino del mínimo liberado: decide la persona.
+  const [freedChoice, setFreedChoice] = useFreedMinimumChoice()
+  const [celebration, setCelebration] = useState<{ name: string; freed: number; id: string } | null>(null)
+  const recycleFreed = freedChoice === 'next-debt'
   const [formData, setFormData] = useState({
     name: '',
     total_amount: '',
@@ -152,10 +159,17 @@ export default function Debts() {
         ...(payDebt.isCard && { card_id: payDebt.id }),
       })
       txCreated = true
+      const paidOff = amount >= (Number(payDebt.current_balance) || 0) - 0.01
+      const freedInfo = paidOff ? {
+        name: payDebt.card_name || payDebt.name,
+        freed: Number(payDebt.minimum_payment) || 0,
+        id: payDebt.id,
+      } : null
       if (payDebt.isCard) {
         setPayDebt(null)
         setPayAmount('')
         await loadData()
+        if (freedInfo) setCelebration(freedInfo)
         return
       }
       const newBalance = Math.max(0, (Number(payDebt.current_balance) || 0) - amount)
@@ -167,6 +181,7 @@ export default function Debts() {
       setPayDebt(null)
       setPayAmount('')
       await loadData()
+      if (freedInfo) setCelebration(freedInfo)
     } catch (err: any) {
       const base = err.response?.data?.error || err.message || 'Error'
       setError(txCreated
@@ -303,12 +318,13 @@ export default function Debts() {
     .filter(d => Number(d.current_balance) > 0)
     .sort((a, b) => (Number(b.interest_rate) || 0) - (Number(a.interest_rate) || 0)
       || Number(b.current_balance) * Number(b.interest_rate) - Number(a.current_balance) * Number(a.interest_rate))
-  // Fecha en que muere cada deuda pagando mínimos (avalancha, mínimos liberados se reciclan).
+  // Fecha en que muere cada deuda pagando mínimos. Los mínimos
+  // liberados solo se reciclan si la persona así lo decidió.
   // Sin mínimos completos no se inventa fecha.
   const baselinePlan = useMemo(
     () => (simulatableDebts.length && missingMinimums.length === 0
-      ? calculateAvalancheStrategy(simulatableDebts, totalMinimums) : null),
-    [JSON.stringify(simulatableDebts), totalMinimums, missingMinimums.length])
+      ? calculateAvalancheStrategy(simulatableDebts, totalMinimums, { recycleFreedMinimums: recycleFreed }) : null),
+    [JSON.stringify(simulatableDebts), totalMinimums, missingMinimums.length, recycleFreed])
   const payoffById = new Map((baselinePlan?.debts || []).map(d => [d.id, d.payoffMonth]))
   const monthLabel = (months: number) => {
     const d = new Date(new Date().getFullYear(), new Date().getMonth() + months, 1)
@@ -317,8 +333,8 @@ export default function Debts() {
   // «¿Y si pago $X extra?» — simulación determinista en vivo, extra en orden avalancha.
   const extraPlan = useMemo(
     () => (simulatableDebts.length
-      ? calculateAvalancheStrategy(simulatableDebts, totalMinimums + extraMonthly) : null),
-    [JSON.stringify(simulatableDebts), totalMinimums, extraMonthly])
+      ? calculateAvalancheStrategy(simulatableDebts, totalMinimums + extraMonthly, { recycleFreedMinimums: recycleFreed }) : null),
+    [JSON.stringify(simulatableDebts), totalMinimums, extraMonthly, recycleFreed])
   const extraFinishes = !!extraPlan && extraPlan.debts.every(d => d.payoffMonth > 0)
   const baseFinishes = !!baselinePlan && baselinePlan.debts.every(d => d.payoffMonth > 0)
 
@@ -337,11 +353,12 @@ export default function Debts() {
       consolidation: calculateConsolidationStrategy,
       hybrid: calculateHybridStrategy,
     }[strategy]
-    const plan = calc(simulatableDebts, budget)
+    const simOpts = { recycleFreedMinimums: recycleFreed }
+    const plan = calc(simulatableDebts, budget, simOpts)
     // Comparación honesta: siempre contra avalancha (la de menor interés)
     const other = strategy === 'avalanche'
-      ? calculateSnowballStrategy(simulatableDebts, budget)
-      : calculateAvalancheStrategy(simulatableDebts, budget)
+      ? calculateSnowballStrategy(simulatableDebts, budget, simOpts)
+      : calculateAvalancheStrategy(simulatableDebts, budget, simOpts)
     setSimPlan(plan)
     setSimOther(other)
   }
@@ -446,6 +463,13 @@ export default function Debts() {
         </div>
       </div>
 
+      {/* LA PERSONA DECIDE: destino del mínimo liberado */}
+      {simulatableDebts.length > 0 && (
+        <div className="rounded-2xl border border-amber-300/30 bg-[#0a1a33] p-6 mb-6">
+          <FreedMinimumSelector es={es} choice={freedChoice} onChange={setFreedChoice} />
+        </div>
+      )}
+
       {/* ¿Y SI PAGO $X EXTRA? */}
       {simulatableDebts.length > 0 && (
         <div className="rounded-2xl border border-cyan-300/20 bg-[#0e2140] p-6 mb-8">
@@ -487,8 +511,17 @@ export default function Debts() {
             </p>
           ))}
           <p className="mt-3 text-xs text-slate-500">
-            {es ? 'Simulación mes a mes con interés (saldo × APR ÷ 1200): mínimos a todas y el extra a la de mayor APR; al morir una deuda, su mínimo se recicla a la siguiente.'
-                : 'Month-by-month simulation with interest (balance × APR ÷ 1200): minimums to all, extra to the highest APR; when a debt dies, its minimum rolls to the next.'}
+            {es ? 'Simulación mes a mes con interés (saldo × APR ÷ 1200): mínimos a todas y el extra a la de mayor APR.'
+                : 'Month-by-month simulation with interest (balance × APR ÷ 1200): minimums to all, extra to the highest APR.'}
+            {' '}
+            {freedChoice === 'next-debt'
+              ? (es ? 'Según tu decisión, al morir una deuda su mínimo ataca la siguiente.'
+                    : 'Per your decision, when a debt dies its minimum attacks the next one.')
+              : freedChoice === 'goal'
+                ? (es ? 'Según tu decisión, el mínimo liberado va a tu meta: aquí no se recicla a otra deuda.'
+                      : 'Per your decision, the freed minimum goes to your goal: it is not rolled into another debt here.')
+                : (es ? 'Sin reciclar mínimos liberados, porque aún no decides qué hacer con ese dinero.'
+                      : 'Freed minimums are not rolled over, because you have not decided what to do with that money yet.')}
           </p>
         </div>
       )}
@@ -662,6 +695,16 @@ export default function Debts() {
               </button>
             </div>
 
+            <p className="mt-3 text-xs text-slate-500">
+              {freedChoice === 'next-debt'
+                ? (es ? 'Según tu decisión, el mínimo liberado ataca la siguiente deuda. Puedes cambiarlo arriba.'
+                      : 'Per your decision, the freed minimum attacks the next debt. You can change it above.')
+                : freedChoice === 'goal'
+                  ? (es ? 'Según tu decisión, el mínimo liberado va a tu meta: esta simulación no lo recicla a otra deuda. Puedes cambiarlo arriba.'
+                        : 'Per your decision, the freed minimum goes to your goal: this simulation does not roll it into another debt. You can change it above.')
+                  : (es ? 'Sin reciclar mínimos liberados, porque aún no decides. Escoge arriba qué hacer con ese dinero.'
+                        : 'Freed minimums are not rolled over, because you have not decided yet. Choose above what to do with that money.')}
+            </p>
             {simError && (
               <p className="mt-4 text-red-600 font-medium">{simError}</p>
             )}
@@ -774,7 +817,7 @@ export default function Debts() {
                         <span>{es ? 'Interés' : 'Interest'} <b className="text-red-400">{money(interestMo)}/{es ? 'mes' : 'mo'}</b></span>
                         {Number(debt.minimum_payment) > 0 && <span>{es ? 'Mínimo' : 'Minimum'} <b className="text-orange-300">{money(Number(debt.minimum_payment))}</b></span>}
                         {payoffMonth ? (
-                          <span>{es ? 'Muere el' : 'Dies'} <b className="text-cyan-200 capitalize">{monthLabel(payoffMonth)}</b> <span className="text-slate-500">({es ? 'pagando mínimos' : 'paying minimums'})</span></span>
+                          <span>{es ? 'Muere el' : 'Dies'} <b className="text-cyan-200 capitalize">{monthLabel(payoffMonth)}</b> <span className="text-slate-500">({es ? 'pagando mínimos' : 'paying minimums'}{freedChoice === 'next-debt' ? (es ? ', reciclando según tu decisión' : ', rolling over per your decision') : (es ? ', sin reciclar' : ', no rollover')})</span></span>
                         ) : missingMinimums.length === 0 ? (
                           <span className="text-amber-300">{es ? 'El mínimo no cubre el interés: no muere pagando solo el mínimo.' : 'The minimum does not cover interest: it never dies on minimums alone.'}</span>
                         ) : null}
@@ -853,6 +896,11 @@ export default function Debts() {
             </div>
           </form>
         </div>
+      )}
+
+      {celebration && (
+        <DebtFreedCelebration es={es} name={celebration.name} freedMonthly={celebration.freed}
+          excludeId={celebration.id} onClose={() => setCelebration(null)} />
       )}
 
       {selectedDebt && !selectedDebt.is_card && (

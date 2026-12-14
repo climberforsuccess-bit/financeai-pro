@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useLanguage } from '../context/LanguageContext'
 import apiClient from '../services/apiClient'
+import DebtFreedCelebration from './DebtFreedCelebration'
 
 interface Debt {
   id: string
@@ -33,7 +34,8 @@ interface DebtDetailModalProps {
 }
 
 export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: DebtDetailModalProps) {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
+  const [celebration, setCelebration] = useState(false)
   const [showPaymentForm, setShowPaymentForm] = useState(false)
   const [paymentAmount, setPaymentAmount] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -164,6 +166,7 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
       console.log('✅ Pago registrado:', response.data)
 
       setMessage({ type: 'success', text: `✅ Pago de $${amount.toFixed(2)} registrado correctamente` })
+      if (amount >= balance - 0.01) setCelebration(true)
       setPaymentAmount('')
       setShowPaymentForm(false)
 
@@ -378,6 +381,11 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
           </form>
         )}
       </div>
+      {celebration && (
+        <DebtFreedCelebration es={language === 'es'} name={debt.name}
+          freedMonthly={Number(debt.minimum_payment) || 0} excludeId={debt.id}
+          onClose={() => setCelebration(false)} />
+      )}
     </div>
   )
 }

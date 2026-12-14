@@ -54,11 +54,27 @@ interface SimDebt {
 // `sortTarget` define el orden de pago: la primera deuda viva en ese
 // orden es el objetivo del extra. Devuelve las deudas en ese orden,
 // con el mes en que cada una se liquida (0 si no se liquida en el tope).
+export interface SimulateOptions {
+  // Destino del mínimo liberado: lo decide la persona, no la app.
+  // true = al morir una deuda su mínimo ataca la siguiente.
+  // false = cada deuda muere con su mínimo; el dinero liberado no
+  // se suma a ninguna otra deuda (va a una meta o aún sin decidir).
+  // Solo el extra por encima de los mínimos originales sigue
+  // atacando la deuda objetivo.
+  recycleFreedMinimums?: boolean
+}
+
 function simulate(
   debts: SimulatableDebt[],
   monthlyPayment: number,
-  sortTarget: (a: SimDebt, b: SimDebt) => number
+  sortTarget: (a: SimDebt, b: SimDebt) => number,
+  options?: SimulateOptions
 ): PayoffPlan {
+  const recycle = options?.recycleFreedMinimums !== false
+  const originalMinimums = debts
+    .filter((d) => d.current_balance > 0)
+    .reduce((sum, d) => sum + (d.minimum_payment || 0), 0)
+  const fixedExtra = Math.max(0, monthlyPayment - originalMinimums)
   const sim: SimDebt[] = debts
     .filter((d) => d.current_balance > 0)
     .map((d) => ({
@@ -101,7 +117,10 @@ function simulate(
       remaining -= pay
     }
 
-    // 3. El extra va a la deuda objetivo
+    // 3. El extra va a la deuda objetivo. Sin reciclar, el extra es
+    // solo lo que la persona paga por encima de sus mínimos
+    // originales: el mínimo de una deuda muerta no se suma.
+    if (!recycle) remaining = Math.min(remaining, fixedExtra)
     const target = ordered.find((d) => d.balance > 0.01)
     if (target && remaining > 0) {
       const pay = Math.min(remaining, target.balance)
@@ -134,23 +153,27 @@ function simulate(
 
 export function calculateAvalancheStrategy(
   debts: SimulatableDebt[],
-  monthlyPayment: number
+  monthlyPayment: number,
+  options?: SimulateOptions
 ): PayoffPlan {
   // Mayor tasa de interés primero
-  return simulate(debts, monthlyPayment, (a, b) => b.rate - a.rate)
+  return simulate(debts, monthlyPayment, (a, b) => b.rate - a.rate, options)
 }
 
 export function calculateSnowballStrategy(
   debts: SimulatableDebt[],
-  monthlyPayment: number
+  monthlyPayment: number,
+  options?: SimulateOptions
 ): PayoffPlan {
   // Menor saldo primero
-  return simulate(debts, monthlyPayment, (a, b) => a.balance - b.balance)
+  return simulate(debts, monthlyPayment, (a, b) => a.balance - b.balance, options)
 }
 
 export function calculateConsolidationStrategy(
   debts: SimulatableDebt[],
-  monthlyPayment: number
+  monthlyPayment: number,
+  // Sin efecto: es una sola deuda consolidada, no hay mínimo que reciclar.
+  _options?: SimulateOptions
 ): PayoffPlan {
   const totalBalance = debts.reduce((sum, d) => sum + d.current_balance, 0)
   const avgInterestRate = totalBalance > 0
@@ -190,7 +213,8 @@ export function calculateConsolidationStrategy(
 
 export function calculateHybridStrategy(
   debts: SimulatableDebt[],
-  monthlyPayment: number
+  monthlyPayment: number,
+  options?: SimulateOptions
 ): PayoffPlan {
   // Deudas con tasa alta (>15%) primero por tasa, el resto por saldo
   return simulate(debts, monthlyPayment, (a, b) => {
@@ -199,7 +223,7 @@ export function calculateHybridStrategy(
     if (aHigh !== bHigh) return aHigh - bHigh
     if (aHigh === 0) return b.rate - a.rate
     return a.balance - b.balance
-  })
+  }, options)
 }
 
 export function compareStrategies(

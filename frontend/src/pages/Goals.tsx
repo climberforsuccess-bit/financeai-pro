@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase'
 import { useLanguage } from '../context/LanguageContext'
 import { useAuthStore } from '../stores/authStore'
 import apiClient from '../services/apiClient'
+import FreedMinimumSelector from '../components/FreedMinimumSelector'
+import { useFreedMinimumChoice } from '../lib/freedMinimum'
 
 interface Goal {
   id: string
@@ -50,6 +52,8 @@ export default function Goals() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [formData, setFormData] = useState<FormData>(initialForm)
   const [contrib, setContrib] = useState<Record<string, string>>({})
+  // La app no asume que el mínimo liberado va a la meta: decide la persona.
+  const [freedChoice, setFreedChoice] = useFreedMinimumChoice()
 
   useEffect(() => {
     if (user?.id) { fetchGoals(); fetchAttack() } else setLoading(false)
@@ -338,18 +342,38 @@ export default function Goals() {
             </section>
           )}
 
-          {hero && attack && debtBoost && (
+          {hero && attack && (
             <section className="bg-[#0a1a33] border border-amber-300/30 rounded-2xl p-5 mb-6">
               <h2 className="text-lg font-bold text-amber-200 mb-1">🔗 {es ? 'Tus dos frentes, conectados' : 'Your two fronts, connected'}</h2>
-              <p className="text-slate-200 text-sm">
-                {es
-                  ? <>Cuando muera tu deuda #1, <b>{attack.name}</b>, su mínimo de <b>{money(attack.minimum)}/{es ? 'mes' : 'mo'}</b> puede ir a <b>{hero.name}</b> y la adelanta a <b className="capitalize">{monthLabel(debtBoost.dateWith)}</b>
-                    {debtBoost.monthsSaved !== null && debtBoost.monthsSaved > 0.5
-                      ? <> — {debtBoost.monthsSaved.toFixed(1)} {es ? 'meses antes que a tu ritmo actual' : 'months sooner than your current pace'}</> : null}.</>
-                  : <>When your #1 debt, <b>{attack.name}</b>, dies, its <b>{money(attack.minimum)}/mo</b> minimum can go to <b>{hero.name}</b> and move it up to <b className="capitalize">{monthLabel(debtBoost.dateWith)}</b>
-                    {debtBoost.monthsSaved !== null && debtBoost.monthsSaved > 0.5
-                      ? <> — {debtBoost.monthsSaved.toFixed(1)} months sooner than your current pace</> : null}.</>}
-              </p>
+              {freedChoice === 'goal' && debtBoost ? (
+                <>
+                  <p className="text-slate-200 text-sm">
+                    {es
+                      ? <>Según tu decisión: cuando muera tu deuda #1, <b>{attack.name}</b>, su mínimo de <b>{money(attack.minimum)}/{es ? 'mes' : 'mo'}</b> va a <b>{hero.name}</b> y la adelanta a <b className="capitalize">{monthLabel(debtBoost.dateWith)}</b>
+                        {debtBoost.monthsSaved !== null && debtBoost.monthsSaved > 0.5
+                          ? <> — {debtBoost.monthsSaved.toFixed(1)} meses antes que a tu ritmo actual</> : null}.</>
+                      : <>Per your decision: when your #1 debt, <b>{attack.name}</b>, dies, its <b>{money(attack.minimum)}/mo</b> minimum goes to <b>{hero.name}</b> and moves it up to <b className="capitalize">{monthLabel(debtBoost.dateWith)}</b>
+                        {debtBoost.monthsSaved !== null && debtBoost.monthsSaved > 0.5
+                          ? <> — {debtBoost.monthsSaved.toFixed(1)} months sooner than your current pace</> : null}.</>}
+                  </p>
+                  <div className="mt-4">
+                    <FreedMinimumSelector es={es} choice={freedChoice} onChange={setFreedChoice} />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-slate-200 text-sm mb-4">
+                    {freedChoice === 'next-debt'
+                      ? (es
+                        ? <>Según tu decisión, cuando muera tu deuda #1, <b>{attack.name}</b>, su mínimo de <b>{money(attack.minimum)}/mes</b> ataca la siguiente deuda, no esta meta. Si cambias de idea, escógelo aquí:</>
+                        : <>Per your decision, when your #1 debt, <b>{attack.name}</b>, dies, its <b>{money(attack.minimum)}/mo</b> minimum attacks the next debt, not this goal. If you change your mind, choose here:</>)
+                      : (es
+                        ? <>Cuando muera tu deuda #1, <b>{attack.name}</b>, quedarán libres <b>{money(attack.minimum)}/mes</b>. La app no asume qué harás con ese dinero: decides tú.</>
+                        : <>When your #1 debt, <b>{attack.name}</b>, dies, <b>{money(attack.minimum)}/mo</b> will be freed up. The app does not assume what you will do with that money: you decide.</>)}
+                  </p>
+                  <FreedMinimumSelector es={es} choice={freedChoice} onChange={setFreedChoice} />
+                </>
+              )}
             </section>
           )}
 
