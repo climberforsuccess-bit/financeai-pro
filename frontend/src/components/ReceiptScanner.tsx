@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Camera, X } from 'lucide-react'
 import apiClient from '../services/apiClient'
 import { useLanguage } from '../context/LanguageContext'
@@ -9,6 +10,7 @@ const CATEGORIES = ['food', 'transport', 'utilities', 'entertainment', 'health',
 
 export default function ReceiptScanner() {
   const { language, t } = useLanguage()
+  const navigate = useNavigate()
   const es = language === 'es'
   const [open, setOpen] = useState(false)
   const [preview, setPreview] = useState<string | null>(null)
@@ -16,6 +18,7 @@ export default function ReceiptScanner() {
   const [analyzing, setAnalyzing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [limitReached, setLimitReached] = useState(false)
   const [done, setDone] = useState(false)
   const [cards, setCards] = useState<any[]>([])
   const [form, setForm] = useState({
@@ -30,7 +33,7 @@ export default function ReceiptScanner() {
   const [scanned, setScanned] = useState(false)
 
   const reset = () => {
-    setPreview(null); setImageData(null); setError(null); setDone(false); setScanned(false)
+    setPreview(null); setImageData(null); setError(null); setLimitReached(false); setDone(false); setScanned(false)
     setForm({ merchant: '', description: '', amount: '', date: new Date().toISOString().split('T')[0], category: 'other', payment_method: 'credit_card', card_id: '' })
   }
 
@@ -82,6 +85,10 @@ export default function ReceiptScanner() {
       }
     } catch (err: any) {
       setError(err.response?.data?.error || (es ? 'No se pudo analizar el recibo.' : 'Could not analyze the receipt.'))
+      // Tope del plan alcanzado: el mensaje viene del servidor; aquí solo
+      // se ofrece el camino a la pantalla de planes.
+      const code = err.response?.data?.code
+      setLimitReached(code === 'daily-scan-limit' || code === 'monthly-scan-limit')
     } finally {
       setAnalyzing(false)
     }
@@ -141,7 +148,17 @@ export default function ReceiptScanner() {
             </div>
 
             {error && (
-              <div className="mb-4 rounded-lg bg-red-500/15 border border-red-400/40 text-red-200 px-4 py-3 text-sm">{error}</div>
+              <div className="mb-4 rounded-lg bg-red-500/15 border border-red-400/40 text-red-200 px-4 py-3 text-sm">
+                {error}
+                {limitReached && (
+                  <button
+                    onClick={() => { setOpen(false); navigate('/settings') }}
+                    className="block mt-2 font-bold text-cyan-300 hover:underline"
+                  >
+                    {es ? 'Ver planes' : 'See plans'}
+                  </button>
+                )}
+              </div>
             )}
 
             {done ? (

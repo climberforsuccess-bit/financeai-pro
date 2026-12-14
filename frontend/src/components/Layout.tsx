@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore, LAST_ACTIVITY_KEY, markActivity, isIdleExpired } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import ReceiptScanner from './ReceiptScanner'
+import { usePlan } from '../lib/plan'
 import {
   LayoutDashboard,
   CreditCard,
@@ -28,6 +29,7 @@ export default function Layout({ children }: LayoutProps) {
   const location = useLocation()
   const { user, logout } = useAuthStore()
   const { language, t } = useLanguage()
+  const plan = usePlan()
 
   const menuItems = [
     { icon: LayoutDashboard, label: t('dashboard.title'), path: '/dashboard' },
@@ -131,7 +133,12 @@ export default function Layout({ children }: LayoutProps) {
           {(sidebarOpen || mobileOpen) ? (
             <div className="mb-4">
               <p className="text-sm text-slate-400">{language === 'es' ? 'Usuario' : 'User'}</p>
-              <p className="font-semibold text-white truncate">{user?.email}</p>
+              <p className="font-semibold text-white truncate flex items-center gap-2">
+                <span className="truncate">{user?.email}</span>
+                {plan === 'pro' && (
+                  <span className="flex-shrink-0 bg-orange-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">PRO</span>
+                )}
+              </p>
             </div>
           ) : null}
           <button

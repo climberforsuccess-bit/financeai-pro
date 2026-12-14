@@ -1,10 +1,41 @@
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import LanguageToggle from '../components/LanguageToggle'
+import { usePlan } from '../lib/plan'
 
 export default function Settings() {
   const { user, logout } = useAuthStore()
   const { t, language } = useLanguage()
+  const plan = usePlan()
+  const es = language === 'es'
+
+  // Delimitación Gratis vs Pro (13-dic-2026). Sin precio inventado:
+  // el precio de lanzamiento aún no se anuncia.
+  const rows: Array<[string, string, string]> = es
+    ? [
+        ['Registro completo (transacciones, deudas, tarjetas, metas, suscripciones)', '✅', '✅'],
+        ['Tracking de tarjeta y cobro automático de suscripciones', '✅', '✅'],
+        ['Simulador de deudas (4 estrategias)', '✅', '✅'],
+        ['Escáner de recibos', '2/día, máx. 20/mes', '10/día'],
+        ['Insights IA (Action Center)', '1/día', '10/día'],
+        ['Chat IA sobre tus datos', '—', '✅'],
+        ['Pronóstico de flujo a 30 días', 'Resumen', 'Detalle por fecha'],
+        ['Reportes', 'En pantalla y CSV', '+ PDF y comparativas'],
+        ['Alertas de utilización y cobros', 'Básicas', '+ Aviso antes del cobro'],
+        ['Exportar tus datos y borrar tu cuenta', '✅ siempre', '✅ siempre'],
+      ]
+    : [
+        ['Full tracking (transactions, debts, cards, goals, subscriptions)', '✅', '✅'],
+        ['Card tracking and automatic subscription charges', '✅', '✅'],
+        ['Debt simulator (4 strategies)', '✅', '✅'],
+        ['Receipt scanner', '2/day, max 20/month', '10/day'],
+        ['AI Insights (Action Center)', '1/day', '10/day'],
+        ['AI chat over your data', '—', '✅'],
+        ['30-day cash-flow forecast', 'Summary', 'Detail by date'],
+        ['Reports', 'On screen and CSV', '+ PDF and comparisons'],
+        ['Utilization and charge alerts', 'Basic', '+ Warning before charges'],
+        ['Export your data and delete your account', '✅ always', '✅ always'],
+      ]
 
   return (
     <div className="p-8 max-w-6xl mx-auto">
@@ -35,6 +66,57 @@ export default function Settings() {
               <dd className="text-white">{user.country || '-'}</dd>
             </div>
           </dl>
+        )}
+      </div>
+
+      <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-6">
+        <div className="flex items-center gap-3 mb-4">
+          <h2 className="text-xl font-bold text-white">{es ? 'Mi plan' : 'My plan'}</h2>
+          {plan === 'pro' ? (
+            <span className="bg-orange-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">PRO</span>
+          ) : (
+            <span className="bg-white/10 text-slate-200 text-xs font-bold px-2 py-0.5 rounded-full">
+              {es ? 'GRATIS' : 'FREE'}
+            </span>
+          )}
+        </div>
+        <p className="text-slate-300 text-sm mb-4">
+          {plan === 'pro'
+            ? (es
+                ? 'Estás en el plan Pro: escáner e insights ampliados, chat IA y reportes PDF.'
+                : 'You are on the Pro plan: expanded scanner and insights, AI chat and PDF reports.')
+            : (es
+                ? 'Estás en el plan Gratis: registro completo con límites suaves en lo que usa IA.'
+                : 'You are on the Free plan: full tracking with soft limits on AI features.')}
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left border-b border-white/10">
+                <th className="py-2 pr-3 text-slate-300 font-medium">{es ? 'Función' : 'Feature'}</th>
+                <th className={`py-2 px-3 font-bold ${plan === 'free' ? 'text-cyan-300' : 'text-slate-300'}`}>
+                  {es ? 'Gratis' : 'Free'}
+                </th>
+                <th className={`py-2 px-3 font-bold ${plan === 'pro' ? 'text-orange-400' : 'text-slate-300'}`}>Pro</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([feature, free, pro]) => (
+                <tr key={feature} className="border-b border-white/5">
+                  <td className="py-2 pr-3 text-slate-200">{feature}</td>
+                  <td className="py-2 px-3 text-slate-300">{free}</td>
+                  <td className="py-2 px-3 text-slate-100">{pro}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {plan === 'free' && (
+          <p className="mt-4 text-sm text-cyan-200">
+            {es
+              ? 'Precio de lanzamiento por anunciar. Mientras tanto, el plan Gratis es tuyo sin tarjeta.'
+              : 'Launch price to be announced. Meanwhile, the Free plan is yours with no card required.'}
+          </p>
         )}
       </div>
 
