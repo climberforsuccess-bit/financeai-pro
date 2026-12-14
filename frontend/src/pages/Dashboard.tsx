@@ -6,46 +6,28 @@ import apiClient from '../services/apiClient'
 import { Link } from 'react-router-dom'
 import { upcomingDues } from '../lib/cardDue'
 
-interface Debt {
-  id: string
-  name: string
-  current_balance: number
-  interest_rate: number
-  debt_type: string
-  status: string
-  bank?: string
-}
-
-interface Transaction {
-  id: string
-  description: string
-  type: 'income' | 'expense'
-  amount: number
-  date: string
-}
+const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 export default function Dashboard() {
   const { session } = useAuthStore()
   const { t, language } = useLanguage()
+  const es = language === 'es'
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [data, setData] = useState<any>(null)
 
   useEffect(() => {
     if (!session?.access_token) return
-
     const loadDashboard = async () => {
       try {
         setError(null)
         await apiClient.post('/api/subscriptions/process-due', {}).catch(() => {})
-        // Correo de bienvenida: una vez por sesión, sin bloquear ni UI.
         if (!sessionStorage.getItem('welcome-checked')) {
           sessionStorage.setItem('welcome-checked', '1')
           apiClient.post('/api/welcome', {}).catch(() => {})
         }
         const response = await apiClient.get('/api/dashboard')
         const dash = response.data.data
-        // Engine 4: mínimos reales + ingresos del mes en curso
         try {
           const [debtsRes, txRes, cardsRes] = await Promise.all([
             apiClient.get('/api/debts'),
@@ -60,16 +42,12 @@ export default function Dashboard() {
               new Date(tx.date).getFullYear() === now.getFullYear() &&
               new Date(tx.date).getMonth() === now.getMonth())
             .reduce((sum: number, tx: any) => sum + (Number(tx.amount) || 0), 0)
-        } catch { dash.allDebts = []; dash.monthIncome = 0 }
+        } catch { dash.allDebts = []; dash.allCards = []; dash.monthIncome = 0 }
         setData(dash)
       } catch (err: any) {
-        console.error('Dashboard error:', err)
         setError(err.response?.data?.error || err.message || t('dashboard.error'))
-      } finally {
-        setLoading(false)
-      }
+      } finally { setLoading(false) }
     }
-
     loadDashboard()
   }, [session?.access_token, t])
 
@@ -77,173 +55,199 @@ export default function Dashboard() {
   if (error) return <div className="p-8 text-red-600">{t('dashboard.error')}: {error}</div>
   if (!data) return <div className="p-8">{t('dashboard.noData')}</div>
 
-  const { summary = {}, debts = [], lastTransactions = [], subscriptions = [] } = data
-  const { totalDebt = 0, totalSaved = 0, monthlySubscriptionCost = 0 } = summary
+  const { lastTransactions = [], subscriptions = [] } = data
+  const debts: any[] = data.allDebts || []
+  const cards: any[] = (data.allCards || []).filter((c: any) => c.card_type !== 'debit')
 
-  const getDebtTypeLabel = (type: string): string => {
-    const typeMap: { [key: string]: string } = {
-      auto_loan: t('debtType.auto_loan'),
-      student_loan: t('debtType.student_loan'),
-      credit_card: t('debtType.credit_card'),
-      mortgage: t('debtType.mortgage'),
-      personal_loan: t('debtType.personal_loan'),
-      other: t('debtType.other'),
+  // Deuda total real: deudas manuales + saldos de tarjetas de crédito.
+  const items = [
+    ...debts.filter(d => (Number(d.current_balance) || 0) > 0).map(d => ({
+      name: d.name, balance: Number(d.current_balance) || 0,
+      apr: Number(d.interest_rate) || 0, minimum: Number(d.minimum_payment) || 0,
+      initial: Number(d.total_amount) || 0, to: '/debts',
+    })),
+    ...cards.filter(c => (Number(c.balance) || 0) > 0).map(c => ({
+      name: c.name, balance: Number(c.balance) || 0,
+      apr: Number(c.apr) || 0, minimum: Number(c.minimum_payment) || 0,
+      initial: Number(c.initial_balance) || 0, to: '/cards',
+    })),
+  ]
+  const totalDebt = items.reduce((s, i) => s + i.balance, 0)
+
+  // Héroe: proyección pagando mínimos registrados, con interés (mismo motor que Reportes).
+  let payoffMonths: number | null = null
+  const missingMinimums = items.filter(i => i.minimum <= 0)
+  if (items.length > 0 && missingMinimums.length === 0) {
+    const sim = items.map(i => ({ ...i }))
+    let months = 0
+    while (sim.some(b => b.balance > 0) && months < 600) {
+      months++
+      for (const b of sim) {
+        if (b.balance <= 0) continue
+        b.balance += b.balance * (b.apr / 100 / 12)
+        b.balance = Math.max(0, b.balance - b.minimum)
+      }
     }
-    return typeMap[type] || type
+    if (months < 600) payoffMonths = months
   }
+  const freeDate = payoffMonths !== null
+    ? new Date(new Date().getFullYear(), new Date().getMonth() + payoffMonths, 1)
+    : null
+
+  // Próximo paso único: mayor interés mensual = mayor impacto en dólares.
+  const top = [...items].sort((a, b) => b.balance * b.apr - a.balance * a.apr)[0]
+  const topInterest = top ? top.balance * top.apr / 1200 : 0
+
+  // Semáforo: pronóstico 30 días resumido.
+  const now = new Date()
+  const in30 = new Date(now.getTime() + 30 * 86400000)
+  const subsDue = (subscriptions || []).filter((s: any) => {
+    if (!s.next_billing_date) return false
+    const d = new Date(s.next_billing_date + 'T00:00:00')
+    return d >= new Date(now.toDateString()) && d <= in30
+  })
+  const subsTotal = subsDue.reduce((s: number, x: any) => s + (Number(x.my_share ?? x.amount) || 0), 0)
+  const minimums = items.reduce((s, i) => s + i.minimum, 0)
+  const committed = subsTotal + minimums
+  const income = Number(data.monthIncome) || 0
+  const freeFlow = income - committed
+  const light = income <= 0 ? 'gray' : freeFlow >= committed * 0.25 ? 'green' : freeFlow >= 0 ? 'amber' : 'red'
+  const lightCls = { green: 'bg-green-400', amber: 'bg-amber-400', red: 'bg-red-400', gray: 'bg-slate-500' }[light]
+
+  // Progreso total contra punto de partida confiable.
+  const withInitial = items.filter(i => i.initial > 0)
+  const initialTotal = withInitial.reduce((s, i) => s + i.initial, 0)
+  const currentOfInitial = withInitial.reduce((s, i) => s + i.balance, 0)
+  const progressPct = initialTotal > 0 ? Math.max(0, Math.min(100, (initialTotal - currentOfInitial) / initialTotal * 100)) : null
+
+  const dues = upcomingDues(cards as any[]).filter(({ due }) => due.daysLeft <= 7)
 
   return (
-    <div className="p-8 max-w-6xl mx-auto">
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className="text-4xl font-bold text-white">{t('dashboard.title')}</h1>
-        </div>
+    <div className="p-4 sm:p-8 max-w-6xl mx-auto">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl sm:text-4xl font-bold text-white">{t('dashboard.title')}</h1>
         <LanguageToggle />
       </div>
 
-
-      {(() => {
-        const dues = upcomingDues((data.allCards || []) as any[]).filter(({ due }) => due.daysLeft <= 7)
-        if (dues.length === 0) return null
-        const { card, due } = dues[0]
-        const urgent = due.overdue || due.daysLeft <= 3
-        const fecha = due.date.toLocaleDateString(language === 'es' ? 'es-US' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' })
-        return (
-          <Link to="/cards" className={`block rounded-lg px-4 py-3 mb-8 text-sm border ${urgent ? 'bg-red-500/15 border-red-400/40 text-red-200' : 'bg-amber-500/15 border-amber-400/40 text-amber-200'}`}>
-            {language === 'es'
-              ? `⚠️ ${card.name} ${due.overdue ? 'venció' : due.daysLeft === 0 ? 'vence hoy' : `vence en ${due.daysLeft} día(s)`} (${fecha}). Mínimo $${(Number(card.minimum_payment) || 0).toFixed(2)} · Saldo $${(Number(card.balance) || 0).toFixed(2)}. Toca para ver vencimientos.`
-              : `⚠️ ${card.name} ${due.overdue ? 'is overdue' : due.daysLeft === 0 ? 'is due today' : `is due in ${due.daysLeft} day(s)`} (${fecha}). Minimum $${(Number(card.minimum_payment) || 0).toFixed(2)} · Balance $${(Number(card.balance) || 0).toFixed(2)}. Tap to see due dates.`}
-            {dues.length > 1 && (language === 'es' ? ` Y ${dues.length - 1} más esta semana.` : ` And ${dues.length - 1} more this week.`)}
-          </Link>
-        )
-      })()}
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div className="bg-[#0e2140] rounded-lg shadow p-6">
-          <h3 className="text-slate-300 text-sm font-medium mb-2">{t('dashboard.totalDebt')}</h3>
-          <p className="text-3xl font-bold text-red-600">${totalDebt.toFixed(2)}</p>
-          <p className="text-slate-400 text-xs mt-2">{debts.length} {t('dashboard.debts')}</p>
-        </div>
-
-        <div className="bg-[#0e2140] rounded-lg shadow p-6">
-          <h3 className="text-slate-300 text-sm font-medium mb-2">{t('dashboard.activeSubscriptions')}</h3>
-          <p className="text-3xl font-bold text-cyan-300">${monthlySubscriptionCost.toFixed(2)}</p>
-          <p className="text-slate-400 text-xs mt-2">{subscriptions.length} {t('dashboard.subscriptions')}</p>
-        </div>
-
-        <div className="bg-[#0e2140] rounded-lg shadow p-6">
-          <h3 className="text-slate-300 text-sm font-medium mb-2">{t('dashboard.savings')}</h3>
-          <p className="text-3xl font-bold text-green-600">${totalSaved.toFixed(2)}</p>
-          <p className="text-slate-400 text-xs mt-2">{t('dashboard.totalIncome')}</p>
-        </div>
-      </div>
-
-      {/* Engine 4: pronóstico determinista próximos 30 días */}
-      {(() => {
-        const now = new Date()
-        const in30 = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000)
-        const subsDue = (subscriptions || []).filter((sub: any) => {
-          if (!sub.next_billing_date) return false
-          const d = new Date(sub.next_billing_date + 'T00:00:00')
-          return d >= new Date(now.toDateString()) && d <= in30
-        })
-        const subsTotal = subsDue.reduce((sum: number, sub: any) => sum + (Number(sub.my_share ?? sub.amount) || 0), 0)
-        const minimums = (data.allDebts || []).reduce((sum: number, d: any) => sum + (Number(d.minimum_payment) || 0), 0)
-        const committed = subsTotal + minimums
-        const income = Number(data.monthIncome) || 0
-        return (
-          <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
-            <h2 className="text-xl font-bold mb-4 text-white">
-              {language === 'es' ? 'Pronóstico próximos 30 días' : 'Next 30 days forecast'}
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <p className="text-slate-300 text-sm">{language === 'es' ? 'Suscripciones que vencen' : 'Subscriptions due'}</p>
-                <p className="text-2xl font-bold text-orange-400">${subsTotal.toFixed(2)}</p>
-                <p className="text-slate-400 text-xs mt-1">{subsDue.length} {language === 'es' ? 'cobros en 30 días' : 'charges in 30 days'}</p>
-              </div>
-              <div>
-                <p className="text-slate-300 text-sm">{language === 'es' ? 'Pagos mínimos de deudas' : 'Debt minimum payments'}</p>
-                <p className="text-2xl font-bold text-orange-400">${minimums.toFixed(2)}</p>
-              </div>
-              <div>
-                <p className="text-slate-300 text-sm">{language === 'es' ? 'Salidas comprometidas' : 'Committed outflows'}</p>
-                <p className="text-2xl font-bold text-white">${committed.toFixed(2)}</p>
-                {income > 0 ? (
-                  <p className={`text-sm mt-1 ${income - committed >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                    {language === 'es' ? 'Flujo libre estimado' : 'Estimated free flow'}: ${(income - committed).toFixed(2)}
-                  </p>
-                ) : (
-                  <p className="text-slate-400 text-xs mt-1">
-                    {language === 'es' ? 'Registra ingresos este mes para ver tu flujo libre.' : 'Log income this month to see your free flow.'}
-                  </p>
-                )}
-              </div>
-            </div>
-            <p className="text-slate-500 text-xs mt-4">
-              {language === 'es'
-                ? 'Fórmula: salidas = suscripciones con cobro en 30 días (tu parte si es compartida) + pagos mínimos registrados. Flujo libre = ingresos registrados este mes − salidas.'
-                : 'Formula: outflows = subscriptions billing within 30 days (your share if shared) + registered minimum payments. Free flow = income logged this month − outflows.'}
+      {/* 1. HÉROE */}
+      <div className="rounded-2xl p-6 sm:p-8 mb-6 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-cyan-300/30">
+        {items.length === 0 ? (
+          <>
+            <p className="text-3xl sm:text-4xl font-bold text-green-400">{es ? '🎉 Sin deudas registradas' : '🎉 No debts on record'}</p>
+            <p className="text-slate-300 mt-2">{es ? 'Si tienes alguna deuda o tarjeta con saldo, regístrala y aquí verás tu fecha libre de deuda.' : 'If you have any debt or card balance, log it and your debt-free date will show here.'}</p>
+          </>
+        ) : freeDate ? (
+          <>
+            <p className="text-slate-300 text-sm">{es ? 'Libre de deudas el' : 'Debt-free on'}</p>
+            <p className="text-4xl sm:text-5xl font-bold text-cyan-300 capitalize">
+              {freeDate.toLocaleDateString(es ? 'es-US' : 'en-US', { month: 'long', year: 'numeric' })}
             </p>
-          </div>
-        )
-      })()}
-
-      <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
-        <h2 className="text-xl font-bold mb-4">{t('dashboard.debtsSection')}</h2>
-        {debts.length > 0 ? (
-          <table className="w-full text-sm">
-            <thead className="border-b">
-              <tr>
-                <th className="text-left py-2 font-medium text-slate-200">{t('dashboard.name')}</th>
-                <th className="text-left py-2 font-medium text-slate-200">{t('dashboard.type')}</th>
-                <th className="text-right py-2 font-medium text-slate-200">{t('dashboard.balance')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {debts.slice(0, 5).map((debt: Debt) => (
-                <tr key={debt.id} className="border-b border-slate-700/60 hover:bg-[#0a1a33]">
-                  <td className="py-2 text-slate-100">{debt.name}</td>
-                  <td className="py-2 text-slate-100">{getDebtTypeLabel(debt.debt_type)}</td>
-                  <td className="text-right py-2 font-semibold text-white">${debt.current_balance?.toFixed(2) || '0.00'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            <p className="text-slate-300 mt-2">
+              {es ? `Faltan ${payoffMonths} meses pagando tus mínimos · Deuda total ${money(totalDebt)}`
+                  : `${payoffMonths} months to go paying your minimums · Total debt ${money(totalDebt)}`}
+            </p>
+          </>
         ) : (
-          <p className="text-slate-400">{t('dashboard.noDebts')}</p>
+          <>
+            <p className="text-slate-300 text-sm">{es ? 'Deuda total' : 'Total debt'}</p>
+            <p className="text-4xl sm:text-5xl font-bold text-white">{money(totalDebt)}</p>
+            <p className="text-amber-300 mt-2 text-sm">
+              {es ? `Añade el pago mínimo de ${missingMinimums.map(i => i.name).join(', ')} y te calculo tu fecha libre de deuda.`
+                  : `Add the minimum payment for ${missingMinimums.map(i => i.name).join(', ')} and I'll calculate your debt-free date.`}
+            </p>
+          </>
+        )}
+        {progressPct !== null && (
+          <div className="mt-5">
+            <div className="flex justify-between text-xs text-slate-400 mb-1">
+              <span>{es ? 'Progreso desde tu punto de partida' : 'Progress from your starting point'}</span>
+              <span>{progressPct.toFixed(0)}% · {money(initialTotal - currentOfInitial)} {es ? 'menos' : 'less'}</span>
+            </div>
+            <div className="h-2.5 rounded-full bg-slate-700 overflow-hidden">
+              <div className="h-full bg-green-400 rounded-full" style={{ width: `${progressPct}%` }} />
+            </div>
+          </div>
         )}
       </div>
 
-      <div className="bg-[#0e2140] rounded-lg shadow p-6">
-        <h2 className="text-xl font-bold mb-4">{t('dashboard.recentTransactions')}</h2>
+      {/* 2. PRÓXIMO PASO + 3. SEMÁFORO */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <div className="bg-[#0e2140] rounded-xl shadow p-6">
+          <h2 className="text-lg font-bold text-white mb-2">{es ? 'Tu próximo paso' : 'Your next step'}</h2>
+          {top ? (
+            <>
+              <p className="text-slate-200">
+                {es ? <>Ataca <b>{top.name}</b> ({top.apr}% APR): te cuesta <b className="text-red-400">{money(topInterest)}/mes</b> en interés, más que ninguna otra.</>
+                    : <>Attack <b>{top.name}</b> ({top.apr}% APR): it costs you <b className="text-red-400">{money(topInterest)}/month</b> in interest, more than any other.</>}
+              </p>
+              <Link to={top.to} className="inline-block mt-4 bg-amber-400 text-slate-900 font-semibold px-4 py-2 rounded-lg">
+                {es ? 'Registrar un pago' : 'Log a payment'}
+              </Link>
+            </>
+          ) : (
+            <p className="text-slate-300">{es ? 'Sin deudas con saldo, tu próximo paso es tu meta de ahorro.' : 'With no balances, your next step is your savings goal.'}</p>
+          )}
+        </div>
+
+        <div className="bg-[#0e2140] rounded-xl shadow p-6">
+          <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
+            <span className={`inline-block w-3.5 h-3.5 rounded-full ${lightCls}`} />
+            {es ? 'Semáforo del mes' : 'Month traffic light'}
+          </h2>
+          {income > 0 ? (
+            <p className="text-slate-200">
+              {es ? <>Flujo libre estimado: <b className={freeFlow >= 0 ? 'text-green-400' : 'text-red-400'}>{money(freeFlow)}</b> tras {money(committed)} en mínimos y suscripciones de los próximos 30 días.</>
+                  : <>Estimated free flow: <b className={freeFlow >= 0 ? 'text-green-400' : 'text-red-400'}>{money(freeFlow)}</b> after {money(committed)} in minimums and subscriptions over the next 30 days.</>}
+            </p>
+          ) : (
+            <p className="text-slate-200">
+              {es ? <>Salidas comprometidas en 30 días: <b>{money(committed)}</b> (mínimos {money(minimums)} + suscripciones {money(subsTotal)}). Registra tu ingreso del mes y te muestro tu flujo libre.</>
+                  : <>Committed outflows in 30 days: <b>{money(committed)}</b> (minimums {money(minimums)} + subscriptions {money(subsTotal)}). Log this month's income to see your free flow.</>}
+            </p>
+          )}
+          <p className="text-slate-500 text-xs mt-3">
+            {es ? 'Fórmula: ingresos registrados este mes − (mínimos + suscripciones con cobro en 30 días, tu parte si es compartida).'
+                : 'Formula: income logged this month − (minimums + subscriptions billing within 30 days, your share if shared).'}
+          </p>
+        </div>
+      </div>
+
+      {/* 4. VENCIMIENTOS DE LA SEMANA */}
+      {dues.length > 0 && (
+        <div className="bg-[#0e2140] rounded-xl shadow p-6 mb-6">
+          <h2 className="text-lg font-bold text-white mb-3">{es ? 'Vence esta semana' : 'Due this week'}</h2>
+          <ul className="space-y-2">
+            {dues.map(({ card, due }: any) => (
+              <li key={card.id}>
+                <Link to="/cards" className={`flex justify-between gap-2 text-sm rounded-lg px-3 py-2 border ${due.overdue || due.daysLeft <= 3 ? 'bg-red-500/15 border-red-400/40 text-red-200' : 'bg-amber-500/15 border-amber-400/40 text-amber-200'}`}>
+                  <span>{card.name} · {due.overdue ? (es ? 'venció' : 'overdue') : due.daysLeft === 0 ? (es ? 'vence hoy' : 'due today') : es ? `vence en ${due.daysLeft} día(s)` : `due in ${due.daysLeft} day(s)`}</span>
+                  <span className="font-semibold">{es ? 'Mínimo' : 'Minimum'} {money(Number(card.minimum_payment) || 0)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* 5. ÚLTIMAS 5 TRANSACCIONES */}
+      <div className="bg-[#0e2140] rounded-xl shadow p-6">
+        <div className="flex justify-between items-center mb-3">
+          <h2 className="text-lg font-bold text-white">{t('dashboard.recentTransactions')}</h2>
+          <Link to="/transactions" className="text-cyan-300 text-sm font-medium">{es ? 'Ver todas' : 'See all'} →</Link>
+        </div>
         {lastTransactions.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="border-b bg-[#0a1a33]">
-                <tr>
-                  <th className="text-left py-3 px-2 font-medium text-slate-200">{t('dashboard.description')}</th>
-                  <th className="text-left py-3 px-2 font-medium text-slate-200">{t('dashboard.type')}</th>
-                  <th className="text-right py-3 px-2 font-medium text-slate-200">{t('dashboard.amount')}</th>
-                  <th className="text-left py-3 px-2 font-medium text-slate-200">{t('dashboard.date')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lastTransactions.map((tx: Transaction) => (
-                  <tr key={tx.id} className="border-b border-slate-700/60 hover:bg-[#0a1a33]">
-                    <td className="py-3 px-2 text-slate-100">{tx.description}</td>
-                    <td className="py-3 px-2 text-xs">
-                      <span className={`px-2 py-1 rounded ${tx.type === 'income' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                        {tx.type === 'income' ? t('transactions.income') : t('transactions.expense')}
-                      </span>
-                    </td>
-                    <td className="py-3 px-2 text-right font-semibold text-white">${tx.amount.toFixed(2)}</td>
-                    <td className="py-3 px-2 text-slate-400 text-xs">{new Date(tx.date).toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="divide-y divide-slate-700/60">
+            {lastTransactions.slice(0, 5).map((tx: any) => (
+              <li key={tx.id} className="py-2.5 flex justify-between gap-3 text-sm">
+                <span className="text-slate-100 truncate">{tx.description}
+                  <span className="text-slate-500 text-xs ml-2">{new Date(tx.date).toLocaleDateString(es ? 'es-US' : 'en-US')}</span>
+                </span>
+                <span className={`font-semibold whitespace-nowrap ${tx.type === 'income' ? 'text-green-400' : 'text-white'}`}>
+                  {tx.type === 'income' ? '+' : '−'}{money(Number(tx.amount) || 0)}
+                </span>
+              </li>
+            ))}
+          </ul>
         ) : (
           <p className="text-slate-400">{t('dashboard.noTransactions')}</p>
         )}
