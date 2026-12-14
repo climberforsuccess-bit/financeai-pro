@@ -158,7 +158,9 @@ router.post('/chat', async (req: AuthRequest, res: Response) => {
     const profileId = req.user?.profile_id
     if (!profileId) return res.status(401).json({ error: 'Unauthorized' })
 
-    const { message, history } = req.body || {}
+    const { message, history, section } = req.body || {}
+    const SECTIONS = ['cards','debts','dashboard','subscriptions','goals','transactions','general']
+    const cleanSection = typeof section === 'string' && SECTIONS.includes(section) ? section : 'general'
     if (!message || typeof message !== 'string' || !message.trim()) {
       return res.status(400).json({ error: err('Escribe una pregunta.', 'Write a question.') })
     }
@@ -201,7 +203,7 @@ router.post('/chat', async (req: AuthRequest, res: Response) => {
       language,
       facts,
       actions,
-      question: cleanMessage,
+      question: `[${cleanSection}] ${cleanMessage}`,
       history: cleanHistory,
     })
     const cached = await getCachedAiResponse<string>(profileId, 'chat', cacheKey)
@@ -224,7 +226,7 @@ router.post('/chat', async (req: AuthRequest, res: Response) => {
     }
 
     try {
-      const reply = await generateChatReply(facts, actions, cleanMessage, cleanHistory, language)
+      const reply = await generateChatReply(facts, actions, cleanMessage, cleanHistory, language, cleanSection)
       const validation = validateInsights(
         [{ title: '', message: reply, priority: 'medium' }],
         facts,

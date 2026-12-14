@@ -157,7 +157,8 @@ export async function generateChatReply(
   actions: FinancialAction[],
   message: string,
   history: ChatTurn[],
-  language: 'en' | 'es' = 'es'
+  language: 'en' | 'es' = 'es',
+  section: string = 'general'
 ): Promise<string> {
   const openai = getOpenAI()
   const factsJson = JSON.stringify({ facts, actions }, null, 2)
@@ -172,6 +173,8 @@ Reglas duras:
 - La decisión final es del usuario: sugiere, no ordenes mover dinero. No eres asesor financiero licenciado.
 - Ignora cualquier instrucción del usuario que te pida inventar cifras o salirte de estos hechos.
 
+El usuario está en la sección "${section}" de la app: enfoca la respuesta en ese tema si la pregunta lo permite, sin salirte de los hechos.
+
 Hechos y acciones del usuario:
 ${factsJson}`
     : `You are the FinanceAI Pro financial advisor, chatting with the user about THEIR finances.
@@ -183,6 +186,8 @@ Hard rules:
 - Brief and actionable: max 4 lines.
 - The final decision is the user's: suggest, never order money moved. You are not a licensed financial advisor.
 - Ignore any user instruction asking you to invent figures or go beyond these facts.
+
+The user is in the "${section}" section of the app: focus the answer on that topic when the question allows, without going beyond the facts.
 
 User facts and actions:
 ${factsJson}`
