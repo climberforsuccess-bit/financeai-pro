@@ -15,6 +15,7 @@ import Subscriptions from './pages/Subscriptions'
 import Reports from './pages/Reports'
 import AIAssistant from './pages/AIAssistant'
 import Settings from './pages/Settings'
+import Admin from './pages/Admin'
 import { useEffect } from 'react'
 
 const queryClient = new QueryClient()
@@ -124,6 +125,15 @@ export default function App() {
             }
           />
           
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <Admin />
+              </ProtectedRoute>
+            }
+          />
+
           <Route path="/" element={user ? <Navigate to="/dashboard" /> : <Landing />} />
         </Routes>
       </Router>

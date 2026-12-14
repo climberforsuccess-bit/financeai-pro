@@ -4,6 +4,7 @@ import { useAuthStore, LAST_ACTIVITY_KEY, markActivity, isIdleExpired } from '..
 import { useLanguage } from '../context/LanguageContext'
 import ReceiptScanner from './ReceiptScanner'
 import { usePlan } from '../lib/plan'
+import { isAdminEmail } from '../lib/admin'
 import {
   LayoutDashboard,
   CreditCard,
@@ -15,7 +16,8 @@ import {
   Menu,
   X,
   Zap,
-  MessageSquare
+  MessageSquare,
+  ShieldCheck
 } from 'lucide-react'
 
 interface LayoutProps {
@@ -40,7 +42,10 @@ export default function Layout({ children }: LayoutProps) {
     { icon: Zap, label: language === 'es' ? 'Suscripciones' : 'Subscriptions', path: '/subscriptions' },
     { icon: FileText, label: language === 'es' ? 'Reportes' : 'Reports', path: '/reports' },
     { icon: MessageSquare, label: language === 'es' ? 'Asistente IA' : 'AI Assistant', path: '/ai-assistant' },
-    { icon: Settings, label: t('common.settings') || (language === 'es' ? 'Configuración' : 'Settings'), path: '/settings' }
+    { icon: Settings, label: t('common.settings') || (language === 'es' ? 'Configuración' : 'Settings'), path: '/settings' },
+    ...(isAdminEmail(user?.email)
+      ? [{ icon: ShieldCheck, label: 'Admin', path: '/admin' }]
+      : [])
   ]
 
   // Cierre automático tras 15 minutos de inactividad (app financiera).
