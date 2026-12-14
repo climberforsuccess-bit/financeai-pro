@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { supabase } from '../lib/supabase'
+import { hasLocalLegalAcceptance } from '../lib/googleAuth'
 
 // Cierre por inactividad: marca compartida entre authStore y Layout.
 export const LAST_ACTIVITY_KEY = 'lastActivityAt'
@@ -18,6 +19,7 @@ export interface User {
   currency: string
   country: string
   timezone?: string | null
+  legal_accepted_at?: string | null
 }
 
 export interface Session {
@@ -26,8 +28,39 @@ export interface Session {
   user: {
     id: string
     email: string
+    providers?: string[]
   }
 }
+
+// Quien entra por Google no pasó por la casilla legal del registro con
+// correo: si no hay aceptación guardada (metadatos de Auth, perfil o
+// marca local), la app pide aceptarla una vez antes de entrar.
+export const needsLegalAcceptanceFor = (
+  authUser: { id: string; app_metadata?: any; user_metadata?: any } | null | undefined,
+  profile?: User | null,
+): boolean => {
+  if (!authUser?.id) return false
+  const providers: string[] =
+    authUser.app_metadata?.providers ||
+    (authUser.app_metadata?.provider ? [authUser.app_metadata.provider] : [])
+  if (!providers.includes('google')) return false
+  if (authUser.user_metadata?.legal_accepted_at) return false
+  if (profile?.legal_accepted_at) return false
+  if (hasLocalLegalAcceptance(authUser.id)) return false
+  return true
+}
+
+const sessionFrom = (session: any): Session => ({
+  access_token: session.access_token,
+  refresh_token: session.refresh_token || '',
+  user: {
+    id: session.user.id,
+    email: session.user.email || '',
+    providers:
+      session.user.app_metadata?.providers ||
+      (session.user.app_metadata?.provider ? [session.user.app_metadata.provider] : []),
+  },
+})
 
 interface AuthState {
   user: User | null
@@ -39,6 +72,8 @@ interface AuthState {
   signup: (email: string, password: string, fullName: string) => Promise<{ needsConfirmation?: boolean } | void>
   logout: () => Promise<void>
   setTimezone: (tz: string) => void
+  needsLegalAcceptance: boolean
+  setLegalAccepted: () => void
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -48,6 +83,8 @@ export const useAuthStore = create<AuthState>()(
         set((state) => ({ user: state.user ? { ...state.user, timezone: tz } : state.user })),
       user: null,
       session: null,
+      needsLegalAcceptance: false,
+      setLegalAccepted: () => set({ needsLegalAcceptance: false }),
       loading: true,
       error: null,
 
@@ -57,15 +94,12 @@ export const useAuthStore = create<AuthState>()(
           // o la sesión se cierra en otra pestaña.
           supabase.auth.onAuthStateChange((_event, session) => {
             if (!session) {
-              set({ user: null, session: null, loading: false })
+              set({ user: null, session: null, needsLegalAcceptance: false, loading: false })
             } else {
               set((state) => ({
-                session: {
-                  access_token: session.access_token,
-                  refresh_token: session.refresh_token || '',
-                  user: { id: session.user.id, email: session.user.email || '' },
-                },
+                session: sessionFrom(session),
                 user: state.user,
+                needsLegalAcceptance: needsLegalAcceptanceFor(session.user, state.user),
                 loading: false,
               }))
             }
@@ -78,7 +112,7 @@ export const useAuthStore = create<AuthState>()(
           if (session?.user?.id && isIdleExpired()) {
             localStorage.removeItem(LAST_ACTIVITY_KEY)
             await supabase.auth.signOut()
-            set({ user: null, session: null, loading: false })
+            set({ user: null, session: null, needsLegalAcceptance: false, loading: false })
             return
           }
           if (session?.user?.id && !localStorage.getItem(LAST_ACTIVITY_KEY)) {
@@ -97,22 +131,16 @@ export const useAuthStore = create<AuthState>()(
             if (!profile) {
               const { data: created } = await supabase
                 .from('profiles')
-                .upsert([{ id: session.user.id, email: session.user.email || '', full_name: '', currency: 'USD', country: 'US' }], { onConflict: 'id' })
+                .upsert([{ id: session.user.id, email: session.user.email || '', full_name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || '', currency: 'USD', country: 'US' }], { onConflict: 'id' })
                 .select()
                 .single()
               profile = created
             }
 
             set({
-              session: {
-                access_token: session.access_token,
-                refresh_token: session.refresh_token || '',
-                user: {
-                  id: session.user.id,
-                  email: session.user.email || '',
-                },
-              },
+              session: sessionFrom(session),
               user: profile || null,
+              needsLegalAcceptance: needsLegalAcceptanceFor(session.user, profile),
               loading: false,
             })
           } else {
@@ -146,15 +174,9 @@ export const useAuthStore = create<AuthState>()(
             // vieja expulsaría al usuario en su primer intento del día.
             markActivity()
             set({
-              session: {
-                access_token: session.access_token,
-                refresh_token: session.refresh_token || '',
-                user: {
-                  id: session.user.id,
-                  email: session.user.email || '',
-                },
-              },
+              session: sessionFrom(session),
               user: profile || null,
+              needsLegalAcceptance: needsLegalAcceptanceFor(session.user, profile),
             })
           }
         } catch (error: any) {
@@ -170,6 +192,11 @@ export const useAuthStore = create<AuthState>()(
           const { data: { user }, error } = await supabase.auth.signUp({
             email,
             password,
+            options: {
+              // La casilla legal es obligatoria en el formulario: queda
+              // guardada la aceptación con su fecha.
+              data: { full_name: fullName, legal_accepted_at: new Date().toISOString() },
+            },
           })
 
           if (error) throw error
@@ -201,15 +228,9 @@ export const useAuthStore = create<AuthState>()(
           if (session) {
             markActivity()
             set({
-              session: {
-                access_token: session.access_token,
-                refresh_token: session.refresh_token || '',
-                user: {
-                  id: session.user.id,
-                  email: session.user.email || '',
-                },
-              },
+              session: sessionFrom(session),
               user: newProfile,
+              needsLegalAcceptance: false,
             })
           }
         } catch (error: any) {
@@ -224,7 +245,7 @@ export const useAuthStore = create<AuthState>()(
           await supabase.auth.signOut()
           // Drop any API responses cached by older service-worker versions.
           if ('caches' in window) await caches.delete('api-cache')
-          set({ user: null, session: null })
+          set({ user: null, session: null, needsLegalAcceptance: false })
         } catch (error: any) {
           set({ error: error.message })
         }

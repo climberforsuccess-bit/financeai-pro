@@ -2,6 +2,8 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useAuthStore } from './stores/authStore'
 import Layout from './components/Layout'
+import LegalAcceptance from './components/LegalAcceptance'
+import { OAUTH_ERROR_KEY } from './lib/googleAuth'
 import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
 import Landing from './pages/Landing'
@@ -21,14 +23,30 @@ import { useEffect } from 'react'
 const queryClient = new QueryClient()
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, session } = useAuthStore()
-  return user || session ? <Layout>{children}</Layout> : <Navigate to="/login" />
+  const { user, session, needsLegalAcceptance } = useAuthStore()
+  if (!user && !session) return <Navigate to="/login" />
+  // Entró con Google sin aceptación legal guardada: una vez, antes de usar la app.
+  if (needsLegalAcceptance) return <LegalAcceptance />
+  return <Layout>{children}</Layout>
 }
 
 export default function App() {
   const { user, loading, initAuth } = useAuthStore()
 
   useEffect(() => {
+    // Si Google/Supabase devuelve un error de OAuth, guardarlo para
+    // mostrarlo en /login en vez de dejar al usuario sin explicación.
+    const params = new URLSearchParams(window.location.search)
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const oauthError = params.get('error_description') || hashParams.get('error_description')
+    if (oauthError) {
+      try {
+        sessionStorage.setItem(OAUTH_ERROR_KEY, oauthError)
+      } catch {
+        // Sin sessionStorage, el error simplemente no se muestra.
+      }
+      window.history.replaceState(null, '', window.location.pathname)
+    }
     initAuth()
   }, [])
 
