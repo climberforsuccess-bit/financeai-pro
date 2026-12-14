@@ -20,6 +20,7 @@ interface Card {
   due_day?: number | null
   minimum_payment?: number
   statement_day?: number | null
+  initial_balance?: number | null
 }
 
 const CARD_COLORS = {
@@ -102,6 +103,7 @@ export default function Cards() {
   const [payAmount, setPayAmount] = useState('')
   const [paying, setPaying] = useState(false)
   const [aiCard, setAiCard] = useState<Card | null>(null)
+  const [purchaseAmount, setPurchaseAmount] = useState('')
 
   useEffect(() => {
     if (!session?.access_token) return
@@ -351,6 +353,78 @@ export default function Cards() {
           )
         })()}
 
+
+        {/* ¿Cuánto me cuesta esta compra? — calculadora determinista, sin IA */}
+        {(() => {
+          const es = language === 'es'
+          const amount = parseFloat(purchaseAmount)
+          const credit = cards.filter((c) => (c.card_type || 'credit') === 'credit' && Number(c.limit_amount) > 0)
+          const evaluated = credit.map((c) => {
+            const bal = Number(c.balance) || 0
+            const lim = Number(c.limit_amount) || 0
+            const apr = Number(c.apr) || 0
+            return { card: c, bal, lim, apr, available: lim - bal,
+              utilBefore: lim > 0 ? (bal / lim) * 100 : 0,
+              utilAfter: lim > 0 && amount > 0 ? ((bal + amount) / lim) * 100 : 0 }
+          })
+          const eligible = amount > 0 ? evaluated.filter((e) => e.available >= amount) : []
+          const under30 = eligible.filter((e) => e.utilAfter <= 30).sort((a, b) => a.apr - b.apr || a.utilAfter - b.utilAfter)
+          const rest = eligible.filter((e) => e.utilAfter > 30).sort((a, b) => a.apr - b.apr || a.utilAfter - b.utilAfter)
+          const ranked = [...under30, ...rest]
+          const best = ranked[0]
+          const fmtD = (d: Date) => d.toLocaleDateString(es ? 'es-US' : 'en-US', { day: 'numeric', month: 'long' })
+          const bestStatement = best ? cardStatementInfo(best.card) : null
+          const bestDue = best?.card.due_day ? cardDueInfo(Number(best.card.due_day)) : null
+          return (
+            <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
+              <h2 className="text-xl font-bold mb-1 text-white">{es ? '¿Cuánto me cuesta esta compra?' : 'What will this purchase cost me?'}</h2>
+              <p className="text-slate-400 text-sm mb-4">{es ? 'Escribe el monto y te decimos qué tarjeta duele menos: menor APR sin pasar del 30% de uso. Sin IA, sin gastar cuota.' : 'Enter the amount and we tell you which card hurts least: lowest APR without going over 30% usage. No AI, no quota spent.'}</p>
+              <div className="flex items-center gap-2 max-w-xs">
+                <span className="text-slate-300 font-bold">$</span>
+                <input type="number" step="0.01" min="0" inputMode="decimal" value={purchaseAmount}
+                  onChange={(e) => setPurchaseAmount(e.target.value)}
+                  placeholder={es ? 'Monto de la compra' : 'Purchase amount'}
+                  aria-label={es ? 'Monto de la compra' : 'Purchase amount'}
+                  className="w-full bg-[#081426] border border-white/15 rounded-lg px-3 py-2 text-white" />
+              </div>
+              {credit.length === 0 && (
+                <p className="text-slate-300 text-sm mt-4">{es ? 'Todavía no tienes tarjetas de crédito registradas. Añade una y aquí verás cuál te conviene para cada compra.' : 'You have no credit cards registered yet. Add one and here you will see which one suits each purchase.'}</p>
+              )}
+              {credit.length > 0 && amount > 0 && !best && (
+                <p className="text-amber-200 text-sm mt-4">{es ? `Ninguna de tus tarjetas tiene $${amount.toFixed(2)} de disponible. La de más espacio tiene $${Math.max(0, ...evaluated.map((e) => e.available)).toFixed(2)}.` : `None of your cards has $${amount.toFixed(2)} available. The one with the most room has $${Math.max(0, ...evaluated.map((e) => e.available)).toFixed(2)}.`}</p>
+              )}
+              {best && (
+                <div className="mt-4">
+                  <div className="rounded-lg px-4 py-3 border bg-green-500/10 border-green-400/40 text-slate-100 text-sm">
+                    <p className="font-bold text-green-300">{es ? `Usa ${best.card.name}` : `Use ${best.card.name}`} · APR {best.apr.toFixed(2)}%</p>
+                    <p className="mt-1">{es ? 'Utilización' : 'Usage'}: {best.utilBefore.toFixed(0)}% → <b style={{ color: getUtilizationColor(best.utilAfter) }}>{best.utilAfter.toFixed(0)}%</b>
+                      {best.utilAfter > 30 && <span className="text-amber-300"> — {es ? 'ojo: ninguna opción queda bajo el 30%; esta es la de menor interés.' : 'heads up: no option stays under 30%; this is the lowest-interest one.'}</span>}</p>
+                    <p className="mt-1">{es ? `Si no la saldas en el ciclo, esta compra te costaría unos $${(amount * best.apr / 1200).toFixed(2)} de interés al mes.` : `If you don't pay it off within the cycle, this purchase would cost you about $${(amount * best.apr / 1200).toFixed(2)} in interest per month.`}</p>
+                    {(bestStatement || bestDue) && (
+                      <p className="mt-1 text-slate-300">
+                        {bestStatement && <>{es ? 'Corte' : 'Statement closing'}{bestStatement.estimated ? (es ? ' estimado' : ' (estimated)') : ''}: <b className="text-white">{fmtD(bestStatement.date)}</b>{bestDue ? ' · ' : ''}</>}
+                        {bestDue && <>{es ? 'Vencimiento' : 'Due date'}: <b className="text-white">{fmtD(bestDue.date)}</b></>}
+                        {' — '}{es ? 'págala antes del vencimiento y no te cuesta interés.' : 'pay it before the due date and it costs you no interest.'}
+                      </p>
+                    )}
+                  </div>
+                  {ranked.length > 1 && (
+                    <div className="mt-3 space-y-1 text-sm text-slate-300">
+                      <p className="text-xs uppercase font-bold text-slate-500">{es ? 'Otras opciones' : 'Other options'}</p>
+                      {ranked.slice(1).map((e) => (
+                        <p key={e.card.id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-white/5 border border-white/10 px-4 py-2">
+                          <span>{e.card.name}</span>
+                          <span>APR {e.apr.toFixed(2)}% · {es ? 'quedaría al' : 'would be at'} <b style={{ color: getUtilizationColor(e.utilAfter) }}>{e.utilAfter.toFixed(0)}%</b> · ${(amount * e.apr / 1200).toFixed(2)}{es ? '/mes si no saldas' : '/mo if not paid off'}</span>
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        })()}
+
         <div className="flex gap-6 mb-8 border-b border-gray-700">
           {(['all', 'credit', 'debit'] as const).map((tab) => (
             <button
@@ -456,6 +530,31 @@ export default function Cards() {
                           {!due && isCredit && <p className="text-slate-400">{language === 'es' ? 'Sin día de vencimiento: edita la tarjeta y añádelo para ver corte, vencimiento y avisos.' : 'No due day yet: edit the card and add it to see closing, due date and alerts.'}</p>}
                         </div>
                       </div>
+
+                        {isCredit && (() => {
+                          const initial = card.initial_balance
+                          if (initial === null || initial === undefined) {
+                            return <p className="mt-3 text-xs text-slate-400">{language === 'es' ? 'Progreso desde hoy: edita la tarjeta una vez y su saldo actual queda como punto de partida.' : 'Progress from today: edit the card once and its current balance becomes the starting point.'}</p>
+                          }
+                          const init = Number(initial) || 0
+                          const diff = init - balance
+                          const pct = init > 0 ? (diff / init) * 100 : 0
+                          const barPct = Math.max(0, Math.min(100, pct))
+                          return (
+                            <div className="mt-3">
+                              <p className="text-xs text-slate-300">
+                                {diff > 0
+                                  ? (language === 'es' ? <>🎉 <b className="text-green-300">Bajó ${diff.toFixed(2)}</b> desde ${init.toFixed(2)} ({pct.toFixed(0)}%)</> : <>🎉 <b className="text-green-300">Down ${diff.toFixed(2)}</b> from ${init.toFixed(2)} ({pct.toFixed(0)}%)</>)
+                                  : diff < 0
+                                    ? (language === 'es' ? <><b className="text-red-300">Subió ${Math.abs(diff).toFixed(2)}</b> desde ${init.toFixed(2)}. Sin maquillar: a bajarlo.</> : <><b className="text-red-300">Up ${Math.abs(diff).toFixed(2)}</b> from ${init.toFixed(2)}. No sugarcoating: time to bring it down.</>)
+                                    : (language === 'es' ? <>Sin cambio desde ${init.toFixed(2)}.</> : <>No change from ${init.toFixed(2)}.</>)}
+                              </p>
+                              <div className="mt-1.5 h-2 rounded-full bg-white/15 overflow-hidden" role="progressbar" aria-valuenow={Math.round(barPct)} aria-valuemin={0} aria-valuemax={100} aria-label={language === 'es' ? 'Progreso de pago' : 'Payoff progress'}>
+                                <div className={`h-full rounded-full ${diff >= 0 ? 'bg-green-400' : 'bg-red-400'}`} style={{ width: `${diff >= 0 ? barPct : Math.min(100, Math.abs(pct))}%`, transition: 'width 0.4s ease' }} />
+                              </div>
+                            </div>
+                          )
+                        })()}
                       <div className="relative grid grid-cols-2 gap-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                         {isCredit && balance > 0 && (
                           <button onClick={() => { setPayCard(card); setPayAmount(String(Number(card.minimum_payment) || '')) }} className="bg-cyan-300 hover:bg-cyan-200 text-[#081426] px-3 py-2 rounded-lg text-sm font-bold transition">

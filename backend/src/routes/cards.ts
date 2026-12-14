@@ -9,7 +9,7 @@ const validDay = (v: any) => {
   return Number.isInteger(n) && n >= 1 && n <= 31 ? n : null
 }
 const isMissingColumn = (e: any) =>
-  e?.code === 'PGRST204' || e?.code === '42703' || /due_day|minimum_payment|statement_day/.test(e?.message || '')
+  e?.code === 'PGRST204' || e?.code === '42703' || /due_day|minimum_payment|statement_day|initial_balance/.test(e?.message || '')
 
 // GET all cards
 router.get('/', async (req: AuthRequest, res: Response) => {
@@ -67,6 +67,7 @@ router.post('/', async (req: AuthRequest, res: Response) => {
         due_day: validDay(due_day),
         minimum_payment: Number(minimum_payment) || 0,
         statement_day: validDay(statement_day),
+        initial_balance: Number(balance) || 0,
       }])
       .select()
       .single()
@@ -105,7 +106,7 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
 
     const { data: existing } = await supabase
       .from('cards')
-      .select('id')
+      .select('*')
       .eq('id', cardId)
       .eq('profile_id', profileId)
       .single()
@@ -115,6 +116,11 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
     }
 
     const updatePayload: any = {}
+    // Progreso: tarjeta existente sin punto de partida lo fija hoy con su
+    // saldo actual (antes de esta edición), sin inventar historia.
+    if ((existing as any).initial_balance === null || (existing as any).initial_balance === undefined) {
+      updatePayload.initial_balance = Number((existing as any).balance) || 0
+    }
     if (name) updatePayload.name = name
     if (bank) updatePayload.bank = bank
     if (balance !== undefined) updatePayload.balance = balance
@@ -136,7 +142,7 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
       .single()
 
     if (error && isMissingColumn(error)) {
-      const { due_day: _d, minimum_payment: _m, statement_day: _s, ...rest } = updatePayload
+      const { due_day: _d, minimum_payment: _m, statement_day: _s, initial_balance: _i, ...rest } = updatePayload
       const retry = await supabase.from('cards').update(rest).eq('id', cardId).select().single()
       if (retry.error) throw retry.error
       return res.json({ success: true, data: retry.data })
