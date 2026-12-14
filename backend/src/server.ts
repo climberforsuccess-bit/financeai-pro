@@ -14,6 +14,7 @@ import cronRoutes from './routes/cron.js'
 import adminRoutes from './routes/admin.js'
 import promoRoutes from './routes/promo.js'
 import accountRoutes from './routes/account.js'
+import billingRoutes, { checkoutHandler, portalHandler, webhookHandler } from './routes/billing.js'
 import { authMiddleware } from './middleware/auth.js'
 import { initializeSupabase } from './utils/supabase.js'
 
@@ -39,8 +40,11 @@ const corsOptions = {
 
 app.use(cors(corsOptions))
 // El escáner trae su propio límite (8mb) en su ruta; el global lo saltaría con 413.
+// El webhook de Stripe necesita el cuerpo crudo para verificar la firma.
 app.use((req, res, next) =>
-  req.path === '/api/ai/scan-receipt' ? next() : express.json()(req, res, next)
+  req.path === '/api/ai/scan-receipt' || req.path === '/api/billing/webhook'
+    ? next()
+    : express.json()(req, res, next)
 )
 
 ;(async () => {
@@ -62,6 +66,12 @@ app.use((req, res, next) =>
     app.use('/api/admin', authMiddleware, adminRoutes)
     app.use('/api/promo', authMiddleware, promoRoutes)
     app.use('/api/account', authMiddleware, accountRoutes)
+    // Billing: founders-count público, checkout/portal autenticados,
+    // webhook con firma Stripe (sin auth de usuario).
+    app.use('/api/billing', billingRoutes)
+    app.post('/api/billing/checkout', authMiddleware, checkoutHandler)
+    app.post('/api/billing/portal', authMiddleware, portalHandler)
+    app.post('/api/billing/webhook', express.raw({ type: 'application/json' }), webhookHandler)
 
     app.get('/health', (req, res) => {
       res.json({ status: 'OK' })

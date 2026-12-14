@@ -66,6 +66,40 @@ export default function Settings() {
     setTzBusy(false)
   }
 
+  const [billingBusy, setBillingBusy] = useState('')
+  const [billingMsg, setBillingMsg] = useState('')
+  // Stripe checkout: si el backend aún no tiene claves responde 503 y
+  // se dice honesto «el cobro se activa pronto», sin botón falso.
+  const startCheckout = async (billingPlan: string) => {
+    setBillingBusy(billingPlan); setBillingMsg('')
+    try {
+      const r = await apiClient.post('/api/billing/checkout', { plan: billingPlan })
+      if (r.data?.url) { window.location.href = r.data.url; return }
+      throw new Error('no-url')
+    } catch (e: any) {
+      const status = e?.response?.status
+      setBillingMsg(status === 503
+        ? (es ? 'El cobro se activa pronto. Mientras tanto, Gratis es tuyo sin tarjeta.'
+              : 'Billing activates soon. Meanwhile, Free is yours with no card required.')
+        : (e?.response?.data?.error || (es ? 'No se pudo iniciar el pago. Inténtalo de nuevo.'
+              : 'Could not start checkout. Try again.')))
+      setBillingBusy('')
+    }
+  }
+  const openPortal = async () => {
+    setBillingBusy('portal'); setBillingMsg('')
+    try {
+      const r = await apiClient.post('/api/billing/portal', {})
+      if (r.data?.url) { window.location.href = r.data.url; return }
+      throw new Error('no-url')
+    } catch (e: any) {
+      setBillingMsg(e?.response?.status === 503
+        ? (es ? 'El cobro se activa pronto.' : 'Billing activates soon.')
+        : (e?.response?.data?.error || (es ? 'No se pudo abrir el portal.' : 'Could not open the portal.')))
+      setBillingBusy('')
+    }
+  }
+
   const redeem = async () => {
     if (!promoCode.trim()) return
     setPromoBusy(true); setPromoMsg('')
@@ -202,6 +236,27 @@ export default function Settings() {
             ? 'Pro cuesta $7.99/mes o $59/año. Precio de fundador: $4.99/mes de por vida para los primeros 100 o hasta el 31 de enero de 2027, lo que llegue primero. El cobro se activa pronto; mientras tanto, Gratis es tuyo sin tarjeta.'
             : 'Pro is $7.99/mo or $59/yr. Founder price: $4.99/mo for life for the first 100 or until January 31, 2027, whichever comes first. Billing activates soon; meanwhile, Free is yours with no card required.'}
         </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button disabled={!!billingBusy} onClick={() => startCheckout('founder')}
+            className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-orange-400 disabled:opacity-50">
+            {es ? 'Fundador $4.99/mes' : 'Founder $4.99/mo'}
+          </button>
+          <button disabled={!!billingBusy} onClick={() => startCheckout('pro-monthly')}
+            className="rounded-lg bg-cyan-300 px-4 py-2 text-sm font-bold text-[#081426] transition hover:bg-cyan-200 disabled:opacity-50">
+            {es ? 'Pro $7.99/mes' : 'Pro $7.99/mo'}
+          </button>
+          <button disabled={!!billingBusy} onClick={() => startCheckout('pro-yearly')}
+            className="rounded-lg border border-cyan-300 px-4 py-2 text-sm font-bold text-cyan-200 transition hover:bg-cyan-300 hover:text-[#081426] disabled:opacity-50">
+            {es ? 'Pro $59/año' : 'Pro $59/yr'}
+          </button>
+          {plan === 'pro' && (
+            <button disabled={!!billingBusy} onClick={openPortal}
+              className="rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:bg-white/10 disabled:opacity-50">
+              {es ? 'Gestionar suscripción' : 'Manage subscription'}
+            </button>
+          )}
+        </div>
+        {billingMsg && <p className="mt-2 text-sm text-orange-300">{billingMsg}</p>}
         <div className="mt-5 border-t border-white/10 pt-4">
           <label className="text-sm font-medium text-slate-200">{es ? '¿Tienes un código?' : 'Have a code?'}</label>
           <div className="flex gap-2 mt-2">

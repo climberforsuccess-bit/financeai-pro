@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../context/LanguageContext'
-import { foundersLeft, FOUNDER_LIMIT } from '../lib/pricing'
+import { useFoundersLeft, FOUNDER_LIMIT } from '../lib/pricing'
 
 // Landing rediseñada 14-dic-2026: español primero, lo real que la app hace hoy,
 // maqueta con datos de ejemplo marcados, sin cifras de usuarios inventadas,
@@ -182,12 +182,13 @@ const copy = {
 export default function Landing() {
   const { language, setLanguage } = useLanguage()
   const c = copy[language]
+  const foundersLeft = useFoundersLeft()
 
   return (
     <div className="min-h-screen bg-[#081426] text-white">
       {/* Banda de fundador: naranja de contraste sobre navy */}
       <div className="bg-orange-500 px-4 py-2.5 text-center text-sm font-bold text-white sm:text-base">
-        {c.founderBand(foundersLeft())}
+        {c.founderBand(foundersLeft)}
       </div>
       <header className="border-b border-white/10">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
