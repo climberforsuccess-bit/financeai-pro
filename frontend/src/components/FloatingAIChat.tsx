@@ -68,13 +68,16 @@ export default function FloatingAIChat() {
 
   return (
     <>
-      {/* Junto al botón de cámara (bottom-6 right-6), sin taparse */}
+      {/* Junto al botón de cámara (bottom-6 right-6), sin taparse.
+          Con etiqueta visible: un icono oscuro sin texto no se descubre
+          sobre el fondo oscuro, y la cámara (cian brillante) gana. */}
       <button
         onClick={() => setOpen(true)}
         aria-label={language === 'es' ? 'Abrir chat IA' : 'Open AI chat'}
-        className="fixed bottom-24 right-6 z-40 w-14 h-14 rounded-full bg-[#0e2140] border border-cyan-300/50 hover:bg-[#14305c] text-cyan-300 shadow-lg flex items-center justify-center transition"
+        className="fixed bottom-24 right-6 z-40 h-12 px-4 rounded-full bg-amber-400 hover:bg-amber-300 text-[#081426] shadow-lg flex items-center gap-2 font-bold text-sm transition"
       >
-        <MessageSquare size={24} />
+        <MessageSquare size={20} />
+        {language === 'es' ? 'Preguntar IA' : 'Ask AI'}
       </button>
 
       {open && (
