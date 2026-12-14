@@ -169,17 +169,17 @@ export default function Dashboard() {
           <table className="w-full text-sm">
             <thead className="border-b">
               <tr>
-                <th className="text-left py-2 font-medium">{t('dashboard.name')}</th>
-                <th className="text-left py-2 font-medium">{t('dashboard.type')}</th>
-                <th className="text-right py-2 font-medium">{t('dashboard.balance')}</th>
+                <th className="text-left py-2 font-medium text-slate-200">{t('dashboard.name')}</th>
+                <th className="text-left py-2 font-medium text-slate-200">{t('dashboard.type')}</th>
+                <th className="text-right py-2 font-medium text-slate-200">{t('dashboard.balance')}</th>
               </tr>
             </thead>
             <tbody>
               {debts.slice(0, 5).map((debt: Debt) => (
-                <tr key={debt.id} className="border-b hover:bg-[#0a1a33]">
-                  <td className="py-2">{debt.name}</td>
-                  <td className="py-2">{getDebtTypeLabel(debt.debt_type)}</td>
-                  <td className="text-right py-2 font-semibold">${debt.current_balance?.toFixed(2) || '0.00'}</td>
+                <tr key={debt.id} className="border-b border-slate-700/60 hover:bg-[#0a1a33]">
+                  <td className="py-2 text-slate-100">{debt.name}</td>
+                  <td className="py-2 text-slate-100">{getDebtTypeLabel(debt.debt_type)}</td>
+                  <td className="text-right py-2 font-semibold text-white">${debt.current_balance?.toFixed(2) || '0.00'}</td>
                 </tr>
               ))}
             </tbody>
@@ -204,14 +204,14 @@ export default function Dashboard() {
               </thead>
               <tbody>
                 {lastTransactions.map((tx: Transaction) => (
-                  <tr key={tx.id} className="border-b hover:bg-[#0a1a33]">
-                    <td className="py-3 px-2">{tx.description}</td>
+                  <tr key={tx.id} className="border-b border-slate-700/60 hover:bg-[#0a1a33]">
+                    <td className="py-3 px-2 text-slate-100">{tx.description}</td>
                     <td className="py-3 px-2 text-xs">
                       <span className={`px-2 py-1 rounded ${tx.type === 'income' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
                         {tx.type === 'income' ? t('transactions.income') : t('transactions.expense')}
                       </span>
                     </td>
-                    <td className="py-3 px-2 text-right font-semibold">${tx.amount.toFixed(2)}</td>
+                    <td className="py-3 px-2 text-right font-semibold text-white">${tx.amount.toFixed(2)}</td>
                     <td className="py-3 px-2 text-slate-400 text-xs">{new Date(tx.date).toLocaleDateString(language === 'es' ? 'es-ES' : 'en-US')}</td>
                   </tr>
                 ))}
