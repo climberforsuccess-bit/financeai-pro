@@ -75,10 +75,23 @@ export default function Onboarding({ onDone, onSkip }: {
         : 'I only need the name and balance to start. Everything else is optional.')
       return
     }
-    setSaving(true)
-    setError(null)
     const apr = form.apr.trim() ? parseFloat(form.apr) : null
     const minimum = form.minimum.trim() ? parseFloat(form.minimum) : null
+    const limit = form.limit.trim() ? parseFloat(form.limit) : null
+    const dueDay = form.dueDay.trim() ? parseInt(form.dueDay) : null
+    const invalid =
+      (apr !== null && !(apr >= 0 && apr <= 100)) ||
+      (minimum !== null && !(minimum > 0)) ||
+      (limit !== null && !(limit >= 0)) ||
+      (dueDay !== null && !(dueDay >= 1 && dueDay <= 31))
+    if (invalid) {
+      setError(es
+        ? 'Revisa los números opcionales: APR entre 0 y 100, mínimo mayor que cero, límite no negativo y día de vencimiento entre 1 y 31. O déjalos vacíos.'
+        : 'Check the optional numbers: APR between 0 and 100, minimum above zero, limit not negative, and due day between 1 and 31. Or leave them blank.')
+      return
+    }
+    setSaving(true)
+    setError(null)
     try {
       if (form.kind === 'card') {
         await apiClient.post('/api/cards', {
@@ -111,6 +124,11 @@ export default function Onboarding({ onDone, onSkip }: {
   const totalMinimum = items.reduce((s, i) => s + (i.minimum || 0), 0)
   const missingMinimum = items.filter(i => !i.minimum)
   const missingApr = items.filter(i => i.apr === null)
+  // Mínimo que no cubre ni el interés del mes: la deuda nunca baja.
+  // Decirlo con su cifra, no culpar a un dato que sí dio.
+  const neverPays = items.filter(i =>
+    i.minimum && i.apr !== null && i.apr > 0 &&
+    i.minimum <= i.balance * (i.apr / 100 / 12))
   let payoffMonths: number | null = null
   if (items.length > 0 && missingMinimum.length === 0) {
     const sim = items.map(i => ({ balance: i.balance, apr: i.apr ?? 0, minimum: i.minimum || 0 }))
@@ -331,10 +349,23 @@ export default function Onboarding({ onDone, onSkip }: {
                 {es ? `Deuda registrada: ${money(totalDebt)}.`
                     : `Debt on record: ${money(totalDebt)}.`}
               </p>
-              <p className="text-amber-300 mt-2">
-                {es ? `Tu fecha libre de deuda queda incompleta: falta el pago mínimo de ${missingMinimum.map(i => i.name).join(', ')}. Añádelo en Tarjetas o Deudas y la fecha aparece sola, sin inventar nada.`
-                    : `Your debt-free date is incomplete: the minimum payment for ${missingMinimum.map(i => i.name).join(', ')} is missing. Add it in Cards or Debts and the date appears on its own, with nothing invented.`}
-              </p>
+              {missingMinimum.length > 0 ? (
+                <p className="text-amber-300 mt-2">
+                  {es ? `Tu fecha libre de deuda queda incompleta: falta el pago mínimo de ${missingMinimum.map(i => i.name).join(', ')}. Añádelo en Tarjetas o Deudas y la fecha aparece sola, sin inventar nada.`
+                      : `Your debt-free date is incomplete: the minimum payment for ${missingMinimum.map(i => i.name).join(', ')} is missing. Add it in Cards or Debts and the date appears on its own, with nothing invented.`}
+                </p>
+              ) : neverPays.length > 0 ? (
+                <p className="text-amber-300 mt-2">
+                  {neverPays.map(i => es
+                    ? `Ojo con ${i.name}: tu mínimo de ${money(i.minimum!)}/mes no cubre ni el interés del mes (${money(i.balance * ((i.apr || 0) / 100 / 12))}), así que con ese pago la deuda no baja. Revisa si el mínimo está bien escrito; si lo está, cualquier pago por encima del interés empieza a bajarla y tu fecha aparece.`
+                    : `Watch ${i.name}: your ${money(i.minimum!)}/mo minimum does not even cover the month's interest (${money(i.balance * ((i.apr || 0) / 100 / 12))}), so at that payment the debt never goes down. Check whether the minimum is written correctly; if it is, any payment above the interest starts bringing it down and your date appears.`).join(' ')}
+                </p>
+              ) : (
+                <p className="text-amber-300 mt-2">
+                  {es ? 'Con solo esos mínimos tardarías más de 50 años, así que no te muestro una fecha falsa. En el Dashboard puedes probar pagar por encima del mínimo y ver cómo se acerca.'
+                      : 'Paying only those minimums would take over 50 years, so I will not show you a false date. On the Dashboard you can try paying above the minimum and watch it move closer.'}
+                </p>
+              )}
             </>
           )}
           <div className="flex flex-wrap gap-3 mt-6">
