@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import PasswordInput from '../components/PasswordInput'
 
 export default function ResetPassword() {
   const [password, setPassword] = useState('')
@@ -37,10 +38,10 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="bg-white rounded-lg shadow-lg p-8 w-full max-w-md">
-        <h1 className="text-3xl font-bold text-center text-gray-900 mb-8">FinanceAI Pro</h1>
-        <h2 className="text-xl font-semibold text-gray-900 mb-4">Nueva contraseña</h2>
+    <div className="min-h-screen bg-[#081426] flex items-center justify-center p-4">
+      <div className="bg-[#0e2140] border border-white/10 rounded-2xl shadow-2xl p-8 w-full max-w-md">
+        <h1 className="text-3xl font-bold text-center text-white mb-8">FinanceAI Pro</h1>
+        <h2 className="text-xl font-semibold text-white mb-4">Nueva contraseña</h2>
 
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4 text-red-700 text-sm">
@@ -49,28 +50,28 @@ export default function ResetPassword() {
         )}
 
         {!ready ? (
-          <p className="text-gray-600">
+          <p className="text-slate-300">
             Abre esta página desde el enlace que te enviamos por correo. Si el enlace venció,
             vuelve a pedirlo en la pantalla de inicio de sesión.
           </p>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Contraseña nueva</label>
-              <input
-                type="password"
+              <label className="block text-sm font-medium text-slate-200 mb-2">Contraseña nueva</label>
+              <PasswordInput
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 minLength={6}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
+                autoComplete="new-password"
+                className="w-full px-4 py-2 border border-white/20 bg-[#081426] text-white rounded-lg focus:ring-2 focus:ring-cyan-300 focus:border-transparent outline-none"
                 required
               />
-              <p className="text-xs text-gray-500 mt-1">Mínimo 6 caracteres.</p>
+              <p className="text-xs text-slate-400 mt-1">Mínimo 6 caracteres.</p>
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition"
+              className="w-full bg-cyan-300 hover:bg-cyan-200 disabled:bg-gray-400 text-[#081426] font-bold py-2 rounded-lg transition"
             >
               {loading ? 'Guardando...' : 'Guardar y entrar'}
             </button>

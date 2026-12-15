@@ -3,6 +3,7 @@ import apiClient from '../services/apiClient'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import LanguageToggle from '../components/LanguageToggle'
+import PasswordInput from '../components/PasswordInput'
 import { usePlan } from '../lib/plan'
 import { supabase } from '../lib/supabase'
 import {
@@ -356,7 +357,7 @@ export default function Settings() {
           {es ? 'Cambiar contraseña' : 'Change password'}
         </label>
         <div className="flex gap-2 mt-2 flex-wrap">
-          <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
+          <PasswordInput value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
             placeholder={es ? 'Nueva contraseña (mín. 8)' : 'New password (min. 8)'}
             className={inputCls} autoComplete="new-password" />
           <button disabled={passwordBusy || !newPassword} onClick={changePassword} className={btnCls}>

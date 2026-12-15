@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import { signInWithGoogle, OAUTH_ERROR_KEY } from '../lib/googleAuth'
+import PasswordInput from '../components/PasswordInput'
 
 function translateError(message: string, es: boolean): string {
   if (/invalid login credentials/i.test(message))
@@ -278,11 +279,11 @@ export default function Login() {
               <label className="block text-sm font-medium text-slate-200 mb-2">
                 {es ? 'Contraseña' : 'Password'}
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className={inputClass}
+                autoComplete="current-password"
                 required
               />
             </div>
@@ -337,11 +338,12 @@ export default function Login() {
               <label className="block text-sm font-medium text-slate-200 mb-2">
                 {es ? 'Contraseña' : 'Password'}
               </label>
-              <input
-                type="password" minLength={6}
+              <PasswordInput
+                minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className={inputClass}
+                autoComplete="new-password"
                 required
               />
             </div>
