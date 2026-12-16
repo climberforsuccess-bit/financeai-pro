@@ -10,6 +10,57 @@ import { categoryLabel, paymentMethodLabel } from '../lib/labels'
 // editable -> transacción. Ningún campo se guarda sin que el usuario lo vea.
 const CATEGORIES = ['food', 'transport', 'utilities', 'entertainment', 'health', 'shopping', 'education', 'subscriptions', 'other']
 
+// El iPhone entrega HEIC o fotos enormes y el backend solo acepta
+// jpeg/png/webp de tamaño moderado: siempre se decodifica, se reduce a
+// máx 1600px en el lado mayor y se exporta JPEG antes de enviar.
+async function fileToJpegDataUrl(file: File): Promise<string> {
+  let source: ImageBitmap | HTMLImageElement
+  let width: number
+  let height: number
+  try {
+    source = await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions)
+    width = source.width
+    height = source.height
+  } catch {
+    try {
+      source = await createImageBitmap(file)
+      width = source.width
+      height = source.height
+    } catch {
+      const url = URL.createObjectURL(file)
+      try {
+        source = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const img = new Image()
+          img.onload = () => resolve(img)
+          img.onerror = () => reject(new Error('decode'))
+          img.src = url
+        })
+        width = source.naturalWidth
+        height = source.naturalHeight
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    }
+  }
+  if (!width || !height) throw new Error('decode')
+  const scale = Math.min(1, 1600 / Math.max(width, height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(width * scale))
+  canvas.height = Math.max(1, Math.round(height * scale))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('canvas')
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
+  if ('close' in source) source.close()
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
+  if (!blob) throw new Error('encode')
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(new Error('read'))
+    reader.readAsDataURL(blob)
+  })
+}
+
 export default function ReceiptScanner() {
   const { language } = useLanguage()
   const navigate = useNavigate()
@@ -46,20 +97,25 @@ export default function ReceiptScanner() {
       .catch(() => setCards([]))
   }
 
-  const onFile = (file: File | undefined) => {
+  const [preparing, setPreparing] = useState(false)
+
+  const onFile = async (file: File | undefined) => {
     if (!file) return
     setError(null)
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setError(es ? 'Formato no soportado. Usa JPEG, PNG o WebP.' : 'Unsupported format. Use JPEG, PNG or WebP.')
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = () => {
-      const dataUrl = String(reader.result)
+    setPreparing(true)
+    try {
+      const dataUrl = await fileToJpegDataUrl(file)
       setPreview(dataUrl)
-      setImageData({ base64: dataUrl.split(',')[1] || '', mime: file.type })
+      setImageData({ base64: dataUrl.split(',')[1] || '', mime: 'image/jpeg' })
+    } catch {
+      setPreview(null)
+      setImageData(null)
+      setError(es
+        ? 'No se pudo leer esa foto. Toma otra foto del recibo e inténtalo de nuevo.'
+        : 'That photo could not be read. Take another photo of the receipt and try again.')
+    } finally {
+      setPreparing(false)
     }
-    reader.readAsDataURL(file)
   }
 
   const analyze = async () => {
@@ -189,10 +245,10 @@ export default function ReceiptScanner() {
                 </label>
                 <button
                   onClick={analyze}
-                  disabled={!imageData || analyzing}
+                  disabled={!imageData || analyzing || preparing}
                   className="w-full bg-cyan-300 hover:bg-cyan-200 disabled:opacity-40 text-[#081426] font-bold py-3 rounded-lg transition"
                 >
-                  {analyzing ? (es ? 'Analizando…' : 'Analyzing…') : (es ? 'Analizar recibo' : 'Analyze receipt')}
+                  {preparing ? (es ? 'Preparando foto…' : 'Preparing photo…') : analyzing ? (es ? 'Analizando…' : 'Analyzing…') : (es ? 'Analizar recibo' : 'Analyze receipt')}
                 </button>
                 <p className="text-xs text-slate-400 text-center">
                   {es ? 'La foto no se guarda: solo se leen los datos y tú confirmas antes de registrar.' : 'The photo is not stored: only the data is read and you confirm before saving.'}
