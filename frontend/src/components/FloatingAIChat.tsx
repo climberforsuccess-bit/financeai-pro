@@ -59,7 +59,7 @@ const GENERAL = {
   qEn: ['Which debt should I pay first?', 'How much do I spend on subscriptions?', 'When will I be debt-free?'],
 }
 
-export default function FloatingAIChat() {
+export default function FloatingAIChat({ inDock = false }: { inDock?: boolean }) {
   const [open, setOpen] = useState(false)
   const location = useLocation()
   const { language } = useLanguage()
@@ -72,9 +72,10 @@ export default function FloatingAIChat() {
           Con etiqueta visible: un icono oscuro sin texto no se descubre
           sobre el fondo oscuro, y la cámara (cian brillante) gana. */}
       <button
+        data-floating-dock-button
         onClick={() => setOpen(true)}
         aria-label={language === 'es' ? 'Abrir chat IA' : 'Open AI chat'}
-        className="fixed bottom-40 right-4 lg:bottom-24 lg:right-6 z-40 h-12 px-4 rounded-full bg-amber-400 hover:bg-amber-300 text-[#081426] shadow-lg flex items-center gap-2 font-bold text-sm transition"
+        className={`${inDock ? '' : 'fixed bottom-40 right-4 lg:bottom-24 lg:right-6 z-40 '}h-12 px-4 rounded-full touch-none select-none bg-amber-400 hover:bg-amber-300 text-[#081426] shadow-lg flex items-center gap-2 font-bold text-sm transition`}
       >
         <MessageSquare size={20} />
         {language === 'es' ? 'Preguntar IA' : 'Ask AI'}

@@ -61,7 +61,7 @@ async function fileToJpegDataUrl(file: File): Promise<string> {
   })
 }
 
-export default function ReceiptScanner() {
+export default function ReceiptScanner({ inDock = false }: { inDock?: boolean }) {
   const { language } = useLanguage()
   const navigate = useNavigate()
   const es = language === 'es'
@@ -188,9 +188,10 @@ export default function ReceiptScanner() {
   return (
     <>
       <button
+        data-floating-dock-button
         onClick={openModal}
         aria-label={es ? 'Escanear recibo' : 'Scan receipt'}
-        className="fixed bottom-24 right-4 lg:bottom-6 lg:right-6 z-40 w-14 h-14 rounded-full bg-cyan-300 hover:bg-cyan-200 text-[#081426] shadow-lg flex items-center justify-center transition"
+        className={`${inDock ? '' : 'fixed bottom-24 right-4 lg:bottom-6 lg:right-6 z-40 '}w-14 h-14 rounded-full touch-none select-none bg-cyan-300 hover:bg-cyan-200 text-[#081426] shadow-lg flex items-center justify-center transition`}
       >
         <Camera size={26} />
       </button>

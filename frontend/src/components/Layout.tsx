@@ -3,8 +3,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore, LAST_ACTIVITY_KEY, markActivity, isIdleExpired } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
-import ReceiptScanner from './ReceiptScanner'
-import FloatingAIChat from './FloatingAIChat'
+import FloatingActions from './FloatingActions'
 import { usePlan } from '../lib/plan'
 import LanguageToggle from './LanguageToggle'
 import apiClient from '../services/apiClient'
@@ -243,8 +242,7 @@ export default function Layout({ children }: LayoutProps) {
           </button>
         </div>
       </nav>
-      <ReceiptScanner />
-      <FloatingAIChat />
+      <FloatingActions />
     </div>
   )
 }
