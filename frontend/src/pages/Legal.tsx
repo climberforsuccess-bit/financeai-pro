@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 
 const CONTACT = 'climberforsuccess@gmail.com'
-const UPDATED = '12 de diciembre de 2026'
+const UPDATED = '16 de diciembre de 2026'
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -55,7 +55,7 @@ export function Privacy() {
         <ul className="list-disc pl-6 space-y-1">
           <li>Mostrarte tu panel, tus cálculos de deuda y tus reportes.</li>
           <li>Generar recomendaciones: el asistente de IA recibe cifras ya calculadas por nuestro servidor (totales, tasas, intereses) para redactar la explicación. No le enviamos tu correo ni tu identidad.</li>
-          <li>Comunicarnos contigo sobre tu cuenta o la beta, si hace falta.</li>
+          <li>Comunicarnos contigo sobre tu cuenta, tu suscripción y avisos que actives (por ejemplo, vencimientos de tarjetas), si hace falta.</li>
         </ul>
         <p className="mt-2">No vendemos tus datos. No los usamos para publicidad.</p>
       </Section>
@@ -63,8 +63,12 @@ export function Privacy() {
       <Section title="Quién procesa tus datos">
         <p>
           Usamos proveedores de infraestructura que actúan solo por cuenta nuestra:
-          Supabase (base de datos y autenticación), Vercel (alojamiento de la aplicación)
-          y OpenAI (redacción de recomendaciones a partir de cifras calculadas). Cada
+          Supabase (base de datos y autenticación), Vercel (alojamiento de la aplicación),
+          OpenAI (redacción de recomendaciones y lectura de fotos de recibos que tú subes;
+          la foto no se guarda), Resend (envío de correos de la aplicación), Google (solo
+          si eliges iniciar sesión con tu cuenta de Google) y Stripe (procesamiento de
+          pagos: tu tarjeta la recibe Stripe directamente, nosotros nunca la vemos ni la
+          guardamos). Cada
           usuario solo puede ver sus propios datos: el acceso está restringido por
           políticas de seguridad a nivel de fila en la base de datos.
         </p>
@@ -73,8 +77,8 @@ export function Privacy() {
       <Section title="Tu control">
         <ul className="list-disc pl-6 space-y-1">
           <li>Puedes ver, corregir y borrar tus datos dentro de la aplicación.</li>
-          <li>Puedes exportar tus transacciones en CSV desde Reportes.</li>
-          <li>Puedes pedir la eliminación completa de tu cuenta y tus datos escribiendo a {CONTACT}. La procesamos en un plazo razonable y te confirmamos cuando esté hecha.</li>
+          <li>Puedes exportar todos tus datos en un archivo desde Configuración, en cualquier plan, sin costo.</li>
+          <li>Puedes borrar tu cuenta y tus datos tú mismo desde Configuración, en cualquier momento y en cualquier plan. Si tienes una suscripción activa, cancélala antes de borrar la cuenta para que no se renueve.</li>
         </ul>
       </Section>
 
@@ -114,9 +118,9 @@ export function Terms() {
         <p>
           Una herramienta de organización y cálculo financiero personal: registras tus
           deudas, tarjetas, transacciones, suscripciones y metas, y la aplicación calcula
-          totales, intereses y escenarios de pago. Actualmente funciona como{' '}
-          <strong>beta cerrada</strong>: el acceso es limitado, las funciones pueden
-          cambiar y puede haber interrupciones.
+          totales, intereses y escenarios de pago. El servicio está en crecimiento: las
+          funciones pueden mejorar, cambiar o retirarse, y puede haber interrupciones
+          ocasionales de mantenimiento o de nuestros proveedores.
         </p>
       </Section>
 
@@ -136,11 +140,43 @@ export function Terms() {
         </ul>
       </Section>
 
-      <Section title="Precio">
+      <Section title="Planes y precios">
+        <ul className="list-disc pl-6 space-y-1">
+          <li><strong>Gratis:</strong> registro completo de tus finanzas con límites mensuales en funciones de IA (escáner de recibos e insights). Exportar y borrar tu cuenta nunca tienen costo.</li>
+          <li><strong>Pro:</strong> $7.99 al mes o $59 al año. Elimina los límites del plan gratis y añade chat con IA y reportes en PDF.</li>
+          <li><strong>Fundador:</strong> $4.99 al mes de por vida, solo para los primeros 100 suscriptores o hasta el 31 de enero de 2027, lo que ocurra primero. «De por vida» significa mientras mantengas tu suscripción activa sin interrupción y el servicio siga operando; si cancelas y vuelves después, aplica el precio vigente en ese momento.</li>
+        </ul>
+        <p className="mt-2">
+          Los precios están en dólares estadounidenses y pueden no incluir impuestos
+          aplicables según tu ubicación. Nunca se te cobrará sin tu autorización expresa:
+          el pago solo ocurre cuando tú lo confirmas en la pantalla de pago de Stripe.
+        </p>
+      </Section>
+
+      <Section title="Suscripción, renovación y cancelación">
+        <ul className="list-disc pl-6 space-y-1">
+          <li>Las suscripciones se renuevan automáticamente al final de cada período (mensual o anual) con el método de pago que registraste, hasta que canceles.</li>
+          <li>Puedes cancelar en cualquier momento desde Configuración → Mi plan → Gestionar suscripción. La cancelación detiene la próxima renovación; conservas el acceso Pro hasta el final del período ya pagado.</li>
+          <li>Si un cobro falla, Stripe reintentará según su política y tu plan puede volver a Gratis hasta que el pago se complete.</li>
+          <li>Los códigos promocionales otorgan meses Pro sin tarjeta; al vencer el código, tu plan vuelve a Gratis salvo que te suscribas. Un código no se puede canjear dos veces por la misma cuenta.</li>
+        </ul>
+      </Section>
+
+      <Section title="Reembolsos">
         <p>
-          Durante la beta cerrada el acceso de los probadores es gratuito. Si en el futuro
-          existe un plan de pago, se anunciará con antelación y nunca se te cobrará sin tu
-          autorización expresa.
+          Como el acceso Pro se activa de inmediato, no ofrecemos reembolsos por períodos
+          parciales ya disfrutados. Sí reembolsamos cobros duplicados o errores de
+          facturación nuestros: escríbenos a {CONTACT} dentro de los 14 días siguientes
+          al cobro y lo corregimos. Nada en esta sección limita los derechos que te dé
+          la ley aplicable.
+        </p>
+      </Section>
+
+      <Section title="Cambios de precio">
+        <p>
+          Podemos cambiar los precios del plan Pro con aviso previo de al menos 30 días
+          por correo o dentro de la aplicación. El precio Fundador de quienes ya lo
+          tengan no cambia mientras su suscripción siga activa sin interrupción.
         </p>
       </Section>
 
@@ -157,9 +193,10 @@ export function Terms() {
 
       <Section title="Terminación">
         <p>
-          Puedes dejar de usar el servicio y pedir el borrado de tu cuenta en cualquier
-          momento. Podemos suspender cuentas que abusen del servicio o violen estos
-          términos.
+          Puedes dejar de usar el servicio, cancelar tu suscripción y borrar tu cuenta
+          en cualquier momento. Podemos suspender o cerrar cuentas que abusen del
+          servicio, intenten acceder a datos ajenos o violen estos términos. Estos
+          términos se rigen por las leyes del estado de Florida, Estados Unidos.
         </p>
       </Section>
 
