@@ -3,6 +3,7 @@ import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
 import apiClient from '../services/apiClient'
 import { Trash2, Edit2, Plus, Download } from 'lucide-react'
+import { categoryLabel, paymentMethodLabel } from '../lib/labels'
 
 interface Transaction {
   id: string
@@ -64,26 +65,11 @@ export default function Transactions() {
     'shopping', 'education', 'subscriptions', 'salary', 'debt', 'other'
   ]
 
-  const paymentMethods = [
-    { value: 'credit_card', label: t('paymentMethod.creditCard') },
-    { value: 'debit_card', label: t('paymentMethod.debitCard') },
-    { value: 'cash', label: t('paymentMethod.cash') },
-    { value: 'transfer', label: t('paymentMethod.transfer') },
-    { value: 'check', label: t('paymentMethod.check') },
-    { value: 'other', label: t('paymentMethod.other') },
-    { value: 'card_payment', label: es ? 'Pago a tarjeta' : 'Card payment' },
-  ]
+  const paymentMethods = ['credit_card', 'debit_card', 'cash', 'transfer', 'check', 'other', 'card_payment']
+    .map((value) => ({ value, label: paymentMethodLabel(value, es) }))
 
-  const translatePaymentMethod = (method: string): string => {
-    const found = paymentMethods.find(m => m.value === method)
-    return found ? found.label : method
-  }
-
-  const translateCategory = (cat: string): string => {
-    const key = `category.${cat}`
-    const translated = t(key)
-    return translated === key ? cat : translated
-  }
+  const translatePaymentMethod = (method: string): string => paymentMethodLabel(method, es)
+  const translateCategory = (cat: string): string => categoryLabel(cat, es)
 
   const [cards, setCards] = useState<any[]>([])
 
@@ -300,7 +286,7 @@ export default function Transactions() {
   const exportCsv = () => {
     const header = 'fecha,descripcion,comercio,categoria,tipo,monto'
     const rows = filteredTransactions.map(tx =>
-      [dateKey(tx.date), `"${(tx.description || '').replace(/"/g, '""')}"`, `"${(tx.merchant || '').replace(/"/g, '""')}"`, tx.category, tx.type, tx.amount].join(',')
+      [dateKey(tx.date), `"${(tx.description || '').replace(/"/g, '""')}"`, `"${(tx.merchant || '').replace(/"/g, '""')}"`, categoryLabel(tx.category, es), tx.type, tx.amount].join(',')
     )
     const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)

@@ -4,13 +4,14 @@ import { Camera, X } from 'lucide-react'
 import apiClient from '../services/apiClient'
 import { useLanguage } from '../context/LanguageContext'
 import { dateKeyInTimezone } from '../lib/timezone'
+import { categoryLabel, paymentMethodLabel } from '../lib/labels'
 
 // Engine 5: escáner de recibos. Foto -> extracción IA -> confirmación
 // editable -> transacción. Ningún campo se guarda sin que el usuario lo vea.
 const CATEGORIES = ['food', 'transport', 'utilities', 'entertainment', 'health', 'shopping', 'education', 'subscriptions', 'other']
 
 export default function ReceiptScanner() {
-  const { language, t } = useLanguage()
+  const { language } = useLanguage()
   const navigate = useNavigate()
   const es = language === 'es'
   const [open, setOpen] = useState(false)
@@ -225,18 +226,16 @@ export default function ReceiptScanner() {
                     <label className="block text-sm font-medium text-slate-200 mb-1">{es ? 'Categoría' : 'Category'}</label>
                     <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={inputCls}>
                       {CATEGORIES.map((c) => (
-                        <option key={c} value={c}>{t(`category.${c}`) === `category.${c}` ? c : t(`category.${c}`)}</option>
+                        <option key={c} value={c}>{categoryLabel(c, es)}</option>
                       ))}
                     </select>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-200 mb-1">{es ? 'Método de pago' : 'Payment method'}</label>
                     <select value={form.payment_method} onChange={(e) => setForm({ ...form, payment_method: e.target.value })} className={inputCls}>
-                      <option value="credit_card">{t('paymentMethod.creditCard')}</option>
-                      <option value="debit_card">{t('paymentMethod.debitCard')}</option>
-                      <option value="cash">{t('paymentMethod.cash')}</option>
-                      <option value="transfer">{t('paymentMethod.transfer')}</option>
-                      <option value="other">{t('paymentMethod.other')}</option>
+                      {['credit_card', 'debit_card', 'cash', 'transfer', 'other'].map((m) => (
+                        <option key={m} value={m}>{paymentMethodLabel(m, es)}</option>
+                      ))}
                     </select>
                   </div>
                 </div>

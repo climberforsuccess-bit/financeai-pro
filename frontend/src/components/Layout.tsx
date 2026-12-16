@@ -10,6 +10,7 @@ import LanguageToggle from './LanguageToggle'
 import apiClient from '../services/apiClient'
 import { upcomingDues } from '../lib/cardDue'
 import { isAdminEmail } from '../lib/admin'
+import { displayName } from '../lib/labels'
 import {
   LayoutDashboard,
   CreditCard,
@@ -198,11 +199,11 @@ export default function Layout({ children }: LayoutProps) {
               <Menu size={22} />
             </button>
             <h2 className="text-xl sm:text-2xl font-bold text-white flex-1 truncate">
-              {language === 'es' ? 'Hola' : 'Hello'}, {user?.full_name || user?.email}
+              {language === 'es' ? 'Hola' : 'Hello'}{displayName(user?.full_name, user?.email) ? `, ${displayName(user?.full_name, user?.email)}` : ''}
             </h2>
             <div className="flex items-center gap-4">
               <div className="w-10 h-10 bg-[#081426] rounded-full flex items-center justify-center text-white font-bold">
-                {(user?.full_name?.charAt(0) || user?.email?.charAt(0) || 'U').toUpperCase()}
+                {(displayName(user?.full_name, user?.email).charAt(0) || 'F').toUpperCase()}
               </div>
             </div>
           </div>

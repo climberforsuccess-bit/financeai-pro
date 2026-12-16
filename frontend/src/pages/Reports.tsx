@@ -10,6 +10,7 @@ import {
 import { TrendingUp, AlertCircle, Target, Download } from 'lucide-react'
 import { useFreedMinimumChoice } from '../lib/freedMinimum'
 import { calculateAvalancheStrategy } from '../lib/debt-strategies'
+import { categoryLabel } from '../lib/labels'
 
 // Reportes (14-dic-2026): primero el resumen que sirve, después el
 // archivo. Todo determinista, sin IA, con cifras reales registradas.
@@ -22,13 +23,6 @@ const money = (n: number) =>
 // Fecha local sin corrimiento: 'YYYY-MM-DD' se lee como día local.
 const dateKey = (d: any) => String(d || '').slice(0, 10)
 const parseLocalDate = (d: string) => new Date(`${dateKey(d)}T00:00:00`)
-
-const CAT_ES: Record<string, string> = {
-  food: 'Comida', transport: 'Transporte', housing: 'Vivienda',
-  utilities: 'Servicios', entertainment: 'Entretenimiento', health: 'Salud',
-  shopping: 'Compras', other: 'Otros', salary: 'Salario', subscriptions: 'Suscripciones',
-  debt: 'Deudas', card_payment: 'Pago de tarjeta', income: 'Ingreso',
-}
 
 interface SavedReport {
   id: string
@@ -176,7 +170,7 @@ export default function Reports() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(catNow), JSON.stringify(catPrev), hasPrev])
 
-  const catLabel = (cat: string) => es ? (CAT_ES[cat.toLowerCase()] || cat) : cat
+  const catLabel = (cat: string) => categoryLabel(cat, es)
 
   // ---------- Fecha libre de deuda según tu decisión ----------
   const items = [
@@ -272,10 +266,10 @@ export default function Reports() {
         `Balance,${(dlIncome - dlExpenses).toFixed(2)}`,
         '',
         'Gastos por categoria',
-        ...Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${c},${v.toFixed(2)}`),
+        ...Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${categoryLabel(c, true)},${v.toFixed(2)}`),
         '',
         'fecha,descripcion,comercio,categoria,tipo,monto',
-        ...inPeriod.map((tx: any) => [dateKey(tx.date), `"${(tx.description || '').replace(/"/g, '""')}"`, `"${(tx.merchant || '').replace(/"/g, '""')}"`, tx.category, tx.type, tx.amount].join(',')),
+        ...inPeriod.map((tx: any) => [dateKey(tx.date), `"${(tx.description || '').replace(/"/g, '""')}"`, `"${(tx.merchant || '').replace(/"/g, '""')}"`, categoryLabel(tx.category, true), tx.type, tx.amount].join(',')),
       ]
       if (dlFormat === 'csv') {
         const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' })
@@ -288,9 +282,9 @@ export default function Reports() {
       } else {
         const esc = (v: any) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
         const catRows = Object.entries(byCat).sort((a, b) => b[1] - a[1])
-          .map(([c, v]) => `<tr><td>${esc(c)}</td><td style="text-align:right">$${v.toFixed(2)}</td></tr>`).join('')
+          .map(([c, v]) => `<tr><td>${esc(categoryLabel(c, true))}</td><td style="text-align:right">$${v.toFixed(2)}</td></tr>`).join('')
         const txRows = inPeriod.map((tx: any) =>
-          `<tr><td>${esc(dateKey(tx.date))}</td><td>${esc(tx.description)}</td><td>${esc(tx.category)}</td><td>${tx.type === 'income' ? 'Ingreso' : 'Gasto'}</td><td style="text-align:right">$${Number(tx.amount).toFixed(2)}</td></tr>`).join('')
+          `<tr><td>${esc(dateKey(tx.date))}</td><td>${esc(tx.description)}</td><td>${esc(categoryLabel(tx.category, true))}</td><td>${tx.type === 'income' ? 'Ingreso' : 'Gasto'}</td><td style="text-align:right">$${Number(tx.amount).toFixed(2)}</td></tr>`).join('')
         const w = window.open('', '_blank')
         if (!w) throw new Error(es ? 'El navegador bloqueó la ventana del PDF. Permite ventanas emergentes.' : 'The browser blocked the PDF window. Allow pop-ups.')
         w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">
