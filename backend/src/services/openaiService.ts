@@ -174,7 +174,44 @@ Devuelve SOLO JSON válido, sin markdown:
   if (!match) throw new Error('Invalid JSON format in AI response')
   const raw = JSON.parse(match[0])
   const categories = ['food','transport','utilities','entertainment','health','shopping','education','subscriptions','other']
-  const amount = typeof raw.amount === 'number' && raw.amount > 0 ? raw.amount : null
+  let amount = typeof raw.amount === 'number' && raw.amount > 0 ? raw.amount : null
+  // Segunda pasada enfocada solo en el total: el modelo a veces devuelve
+  // amount null aunque el TOTAL está impreso claro (caso Lowe's $3.19).
+  // Solo corre cuando la primera pasada no leyó monto en un recibo válido,
+  // así el costo extra es raro. Nunca inventa: si tampoco lo lee, null.
+  if (amount === null && raw.is_receipt === true) {
+    try {
+      const retry = await openai.chat.completions.create({
+        model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+        temperature: 0,
+        max_tokens: 120,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: `Este recibo ya fue identificado, pero falta el monto. Mira SOLO la zona de totales del recibo y transcribe las líneas que digan TOTAL, AMOUNT, BALANCE DUE, AMOUNT DUE, VISA, MASTERCARD o AMEX con su cifra. El monto es el TOTAL final pagado (incluye impuesto/propina), no el subtotal ni el impuesto. Si varias líneas coinciden en la misma cifra, ese es el monto. Devuelve SOLO JSON válido, sin markdown: {"amount":null} con el número si se lee, o null si ningún total es legible. Nunca estimes.`,
+              },
+              {
+                type: 'image_url',
+                image_url: { url: `data:${mimeType};base64,${imageBase64}`, detail: 'high' },
+              },
+            ],
+          },
+        ],
+      })
+      const retryText = retry.choices[0]?.message?.content || ''
+      const retryMatch = retryText.match(/\{[\s\S]*\}/)
+      if (retryMatch) {
+        const retryRaw = JSON.parse(retryMatch[0])
+        if (typeof retryRaw.amount === 'number' && retryRaw.amount > 0) amount = retryRaw.amount
+      }
+    } catch {
+      // La segunda pasada es un extra: si falla, se devuelve null y el
+      // usuario completa el monto en el formulario editable.
+    }
+  }
   const date = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date)
     ? correctReceiptYear(raw.date, today)
     : null
