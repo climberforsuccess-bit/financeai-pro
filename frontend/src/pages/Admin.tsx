@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 import apiClient from '../services/apiClient'
 import { useLanguage } from '../context/LanguageContext'
+import {
+  planRelaunchEmail,
+  sendRelaunchEmail,
+  type RelaunchPlan,
+  type RelaunchResult,
+} from '../lib/admin'
 
 interface RecentUser {
   email: string
@@ -45,6 +51,11 @@ export default function Admin() {
   const [prefix, setPrefix] = useState('')
   const [expiresAt, setExpiresAt] = useState('')
   const [copied, setCopied] = useState('')
+  const [relaunchPlan, setRelaunchPlan] = useState<RelaunchPlan | null>(null)
+  const [relaunchResult, setRelaunchResult] =
+    useState<RelaunchResult | null>(null)
+  const [relaunchConfirm, setRelaunchConfirm] = useState(false)
+  const [relaunchError, setRelaunchError] = useState('')
 
   const loadCodes = () => {
     apiClient
@@ -91,6 +102,40 @@ export default function Admin() {
       setTimeout(() => setCopied(''), 2000)
     } catch {
       /* portapapeles no disponible */
+    }
+  }
+
+  const reviewRelaunch = async () => {
+    setBusy('relaunch-plan')
+    setRelaunchError('')
+    setRelaunchConfirm(false)
+    setRelaunchResult(null)
+    try {
+      setRelaunchPlan(await planRelaunchEmail())
+    } catch {
+      setRelaunchError(
+        es ? 'No se pudo revisar la lista.' : 'Could not review the list.',
+      )
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const sendRelaunch = async () => {
+    setBusy('relaunch-send')
+    setRelaunchError('')
+    try {
+      setRelaunchResult(await sendRelaunchEmail())
+      setRelaunchConfirm(false)
+      setRelaunchPlan(await planRelaunchEmail())
+    } catch {
+      setRelaunchError(
+        es
+          ? 'El envío no se completó. Revisa la lista otra vez antes de reintentar: nadie recibe el correo dos veces.'
+          : 'Sending did not complete. Review the list again before retrying: nobody gets the email twice.',
+      )
+    } finally {
+      setBusy('')
     }
   }
 
@@ -356,6 +401,100 @@ export default function Admin() {
               </tbody>
             </table>
           </div>
+        )}
+      </div>
+
+      <div className="bg-[#132c4f] rounded-xl p-4">
+        <h2 className="text-lg font-semibold text-white mb-1">
+          {es ? 'Correo de relanzamiento' : 'Relaunch email'}
+        </h2>
+        <p className="text-xs text-slate-400 mb-4">
+          {es
+            ? 'Un solo correo por persona, con código Pro de 1 mes que vence en 7 días. Primero revisa la lista; el envío pide confirmación.'
+            : 'One email per person, with a 1-month Pro code that expires in 7 days. Review the list first; sending asks for confirmation.'}
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <button
+            disabled={busy === 'relaunch-plan' || busy === 'relaunch-send'}
+            onClick={reviewRelaunch}
+            className="bg-cyan-300/15 text-cyan-200 font-bold px-4 py-2 rounded-lg hover:bg-cyan-300/25 disabled:opacity-50"
+          >
+            {busy === 'relaunch-plan'
+              ? es
+                ? 'Revisando…'
+                : 'Reviewing…'
+              : es
+                ? 'Revisar lista'
+                : 'Review list'}
+          </button>
+          {relaunchPlan && !relaunchConfirm && relaunchPlan.eligible > 0 && (
+            <button
+              disabled={busy === 'relaunch-send'}
+              onClick={() => setRelaunchConfirm(true)}
+              className="bg-orange-500 text-white font-bold px-4 py-2 rounded-lg hover:bg-orange-400 disabled:opacity-50"
+            >
+              {es ? 'Enviar a los elegibles' : 'Send to eligible users'}
+            </button>
+          )}
+        </div>
+        {relaunchPlan && (
+          <div className="mt-4 text-sm text-slate-200 space-y-1">
+            <p>
+              <strong className="text-cyan-300">{relaunchPlan.eligible}</strong>{' '}
+              {es ? 'elegibles' : 'eligible'} · {relaunchPlan.excluded}{' '}
+              {es ? 'excluidos' : 'excluded'} · {relaunchPlan.alreadySent}{' '}
+              {es ? 'ya enviados' : 'already sent'} · {relaunchPlan.total}{' '}
+              {es ? 'cuentas en total' : 'accounts total'}
+            </p>
+            {!relaunchPlan.configured && (
+              <p className="text-amber-300">
+                {es
+                  ? 'El correo no está configurado en el servidor; no se puede enviar todavía.'
+                  : 'Email is not configured on the server; cannot send yet.'}
+              </p>
+            )}
+          </div>
+        )}
+        {relaunchConfirm && relaunchPlan && (
+          <div className="mt-4 bg-[#081426] rounded-lg p-4">
+            <p className="text-sm text-slate-100 mb-3">
+              {es
+                ? `¿Enviar el correo de relanzamiento a ${relaunchPlan.eligible} personas? Cada una recibe su código Pro de 1 mes. Esto no se puede deshacer.`
+                : `Send the relaunch email to ${relaunchPlan.eligible} people? Each gets their 1-month Pro code. This cannot be undone.`}
+            </p>
+            <div className="flex gap-3">
+              <button
+                disabled={busy === 'relaunch-send'}
+                onClick={sendRelaunch}
+                className="bg-orange-500 text-white font-bold px-4 py-2 rounded-lg hover:bg-orange-400 disabled:opacity-50"
+              >
+                {busy === 'relaunch-send'
+                  ? es
+                    ? 'Enviando…'
+                    : 'Sending…'
+                  : es
+                    ? `Sí, enviar a ${relaunchPlan.eligible}`
+                    : `Yes, send to ${relaunchPlan.eligible}`}
+              </button>
+              <button
+                disabled={busy === 'relaunch-send'}
+                onClick={() => setRelaunchConfirm(false)}
+                className="bg-white/10 text-slate-200 px-4 py-2 rounded-lg hover:bg-white/20 disabled:opacity-50"
+              >
+                {es ? 'Cancelar' : 'Cancel'}
+              </button>
+            </div>
+          </div>
+        )}
+        {relaunchResult && (
+          <p className="mt-4 text-sm text-emerald-300">
+            {es
+              ? `✅ Enviados: ${relaunchResult.sent} · Fallidos: ${relaunchResult.failed}`
+              : `✅ Sent: ${relaunchResult.sent} · Failed: ${relaunchResult.failed}`}
+          </p>
+        )}
+        {relaunchError && (
+          <p className="mt-4 text-sm text-red-300">{relaunchError}</p>
         )}
       </div>
     </div>

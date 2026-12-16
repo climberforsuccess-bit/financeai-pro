@@ -14,6 +14,19 @@ const EXCLUDED = new Set([
   'orledis.oliveros@gmail.com',
   'demo@prueba.com',
   'yula87ramos@gmail.com',
+  // Lista revisada por Orledis el 16-dic-2026 (39 cuentas → 23 elegibles):
+  'hello@coachreach.online', // cuenta suya
+  'test@example.com', // pruebas
+  'test@financeai.com',
+  'test@financeai.local',
+  'newuser@example.com',
+  'garmao@hotmail.com', // Mauricio, compañero: le escribe Orledis
+  'clase0224@gmail.com', // Kennia, compañera: le escribe Orledis
+  'yoenrys@gmail.com', // Yoenry, primo: le escribe Orledis
+  'hectorperroperalta47@gmeil.com', // error de dedo; no corregir a ojo
+  'cirilolopezus69@gamilcom', // error de dedo; no corregir a ojo
+  'ad4668333@gmail.com', // cuentas extra de Leandro; recibe leandrrojas72@gmail.com
+  'alejandroduarte@gmail.com.py',
 ])
 // Solo cuentas creadas antes de la activación del sistema de correos:
 // quien se registre después recibe bienvenida, no relanzamiento.
