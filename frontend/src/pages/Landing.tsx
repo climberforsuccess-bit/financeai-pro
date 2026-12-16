@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../context/LanguageContext'
 import { useFoundersLeft, FOUNDER_LIMIT } from '../lib/pricing'
@@ -30,6 +31,13 @@ const copy = {
     mockDue: 'Vence en 6 días · mínimo $52',
     mockAttack: '🎯 Ataca esta primero',
     mockAsk: 'Preguntar IA',
+    deviceTitle: 'Mírala en tu dispositivo',
+    deviceSub: 'La misma app, en tu teléfono, tu tablet o tu computadora. Tú eliges dónde.',
+    deviceComputer: 'Computadora',
+    deviceTablet: 'Tablet',
+    devicePhone: 'Teléfono',
+    nav: ['Inicio', 'Tarjetas', 'Deudas', 'Movimientos', 'Más'],
+    side: ['Inicio', 'Tarjetas', 'Deudas', 'Movimientos', 'Suscripciones', 'Metas', 'Reportes'],
     valueTitleA: 'Lo que la app ',
     valueTitleB: 'sí hace hoy',
     services: [
@@ -114,6 +122,13 @@ const copy = {
     mockDue: 'Due in 6 days · minimum $52',
     mockAttack: '🎯 Attack this one first',
     mockAsk: 'Ask AI',
+    deviceTitle: 'See it on your device',
+    deviceSub: 'The same app, on your phone, your tablet or your computer. You choose where.',
+    deviceComputer: 'Computer',
+    deviceTablet: 'Tablet',
+    devicePhone: 'Phone',
+    nav: ['Home', 'Cards', 'Debts', 'Activity', 'More'],
+    side: ['Home', 'Cards', 'Debts', 'Activity', 'Subscriptions', 'Goals', 'Reports'],
     valueTitleA: 'What the app ',
     valueTitleB: 'actually does today',
     services: [
@@ -177,6 +192,152 @@ const copy = {
     privacy: 'Privacy Policy',
     terms: 'Terms of Service',
   },
+}
+
+
+type Copy = typeof copy.es
+type Device = 'computer' | 'tablet' | 'phone'
+
+function ExampleHero({ c, compact = false }: { c: Copy; compact?: boolean }) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-[#0d2242] p-4">
+      <p className="text-xs text-slate-400">{c.mockFree}</p>
+      <p className={`${compact ? 'text-2xl' : 'text-3xl'} mt-1 font-extrabold text-cyan-300`}>{c.mockDate}</p>
+      <p className="mt-1 text-xs text-slate-300">{c.mockMonths}</p>
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
+        <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400" />
+      </div>
+    </div>
+  )
+}
+
+function ExampleCard({ c, compact = false }: { c: Copy; compact?: boolean }) {
+  return (
+    <div className="rounded-2xl bg-gradient-to-br from-indigo-700 via-blue-800 to-[#132c4f] p-4 shadow-lg">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-[10px] uppercase tracking-widest text-blue-200">Banco Ejemplo</p>
+          <p className="truncate text-sm font-semibold">{c.mockCard} ···· 1234</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-red-500/90 px-2 py-0.5 text-[11px] font-bold">88%</span>
+      </div>
+      <p className={`${compact ? 'text-2xl' : 'text-3xl'} mt-3 font-extrabold`}>$4,320</p>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/15">
+        <div className="h-full w-[88%] rounded-full bg-red-400" />
+      </div>
+      <p className="mt-2 text-xs text-blue-100">{c.mockDue}</p>
+      <p className="mt-2 inline-block rounded-full bg-amber-400 px-2.5 py-1 text-[11px] font-bold text-[#081426]">{c.mockAttack}</p>
+    </div>
+  )
+}
+
+function DevicePreview({ c }: { c: Copy }) {
+  const [device, setDevice] = useState<Device>('phone')
+  const buttons: { id: Device; label: string; icon: string }[] = [
+    { id: 'computer', label: c.deviceComputer, icon: '🖥️' },
+    { id: 'tablet', label: c.deviceTablet, icon: '▭' },
+    { id: 'phone', label: c.devicePhone, icon: '📱' },
+  ]
+  const maxWidth = device === 'phone' ? 320 : device === 'tablet' ? 580 : 820
+
+  return (
+    <section className="mx-auto max-w-6xl overflow-hidden px-5 pb-20">
+      <style>{`@keyframes deviceIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }`}</style>
+      <h2 className="text-center text-3xl font-bold sm:text-4xl">{c.deviceTitle}</h2>
+      <p className="mx-auto mt-3 max-w-xl text-center text-slate-300">{c.deviceSub}</p>
+      <div className="mt-8 flex flex-wrap justify-center gap-2" role="group" aria-label={c.deviceTitle}>
+        {buttons.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            aria-pressed={device === b.id}
+            onClick={() => setDevice(b.id)}
+            className={`rounded-full px-5 py-2.5 text-sm font-bold transition ${device === b.id ? 'bg-cyan-300 text-[#081426] shadow-[0_0_24px_rgba(103,232,249,0.35)]' : 'border border-white/20 text-slate-200 hover:border-cyan-300/60 hover:text-white'}`}
+          >
+            <span aria-hidden="true">{b.icon} </span>{b.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="relative mx-auto mt-10 w-full transition-all duration-500 ease-out" style={{ maxWidth }}>
+        <span className="absolute -top-3 right-3 z-20 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-[#081426] shadow">
+          {c.example}
+        </span>
+        <div key={device} style={{ animation: 'deviceIn .45s ease both' }} aria-hidden="true">
+          {device === 'phone' && (
+            <div className="overflow-hidden rounded-[2.6rem] border-[10px] border-slate-700 bg-[#081426] shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
+              <div className="flex justify-center pt-2"><span className="h-5 w-24 rounded-full bg-slate-800" /></div>
+              <div className="relative space-y-3 p-4 pb-3">
+                <ExampleHero c={c} compact />
+                <ExampleCard c={c} compact />
+                <div className="flex flex-col items-end gap-2 pr-1">
+                  <span className="rounded-full bg-amber-400 px-3 py-1.5 text-xs font-bold text-[#081426] shadow-lg">✨ {c.mockAsk}</span>
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-cyan-300 text-lg shadow-lg">📸</span>
+                </div>
+              </div>
+              <nav className="grid grid-cols-5 border-t border-white/10 bg-[#0d2242] px-1 py-2 text-center text-[10px] text-slate-300">
+                {c.nav.map((n, i) => (
+                  <span key={n} className={i === 0 ? 'font-bold text-cyan-300' : ''}>
+                    <span className="block text-sm leading-none">{['⌂', '▭', '↘', '⇄', '•••'][i]}</span>
+                    <span className="mt-1 block truncate">{n}</span>
+                  </span>
+                ))}
+              </nav>
+            </div>
+          )}
+
+          {device === 'tablet' && (
+            <div className="overflow-hidden rounded-[1.8rem] border-[12px] border-slate-700 bg-[#081426] shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
+              <div className="flex justify-center py-1.5"><span className="h-1.5 w-1.5 rounded-full bg-slate-500" /></div>
+              <div className="relative grid gap-3 p-4 sm:grid-cols-2">
+                <ExampleHero c={c} />
+                <ExampleCard c={c} />
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0d2242] p-4 sm:col-span-2">
+                  <p className="text-sm text-slate-200">{c.mockDue}</p>
+                  <span className="shrink-0 rounded-full bg-amber-400 px-3 py-1.5 text-xs font-bold text-[#081426]">✨ {c.mockAsk}</span>
+                </div>
+              </div>
+              <nav className="grid grid-cols-5 border-t border-white/10 bg-[#0d2242] px-2 py-2.5 text-center text-[11px] text-slate-300">
+                {c.nav.map((n, i) => <span key={n} className={i === 0 ? 'font-bold text-cyan-300' : ''}>{n}</span>)}
+              </nav>
+            </div>
+          )}
+
+          {device === 'computer' && (
+            <div className="overflow-hidden rounded-2xl border border-white/15 bg-[#081426] shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
+              <div className="flex items-center gap-3 border-b border-white/10 bg-[#0d2242] px-4 py-2.5">
+                <span className="flex shrink-0 gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full bg-red-400" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+                </span>
+                <span className="min-w-0 flex-1 truncate rounded-md bg-white/5 px-3 py-1 text-center text-xs text-slate-300">🔒 climberforsuccess.online</span>
+              </div>
+              <div className="flex">
+                <aside className="w-24 shrink-0 border-r border-white/10 bg-[#0a1a33] p-3 sm:w-40 sm:p-4">
+                  <p className="truncate text-xs font-bold sm:text-sm">FinanceAI Pro</p>
+                  <p className="mt-0.5 hidden text-[9px] uppercase tracking-[0.18em] text-cyan-300 sm:block">By Climberforsuccess</p>
+                  <ul className="mt-4 space-y-1 text-[11px] text-slate-300 sm:text-sm">
+                    {c.side.map((n, i) => (
+                      <li key={n} className={`truncate rounded-lg px-2 py-1.5 ${i === 0 ? 'bg-cyan-300/15 font-bold text-cyan-200' : ''}`}>{n}</li>
+                    ))}
+                  </ul>
+                </aside>
+                <div className="grid min-w-0 flex-1 gap-3 p-3 sm:grid-cols-2 sm:p-5">
+                  <ExampleHero c={c} />
+                  <ExampleCard c={c} />
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#0d2242] p-4 sm:col-span-2">
+                    <p className="text-sm text-slate-200">{c.mockDue}</p>
+                    <span className="rounded-full bg-amber-400 px-3 py-1.5 text-xs font-bold text-[#081426]">✨ {c.mockAsk}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  )
 }
 
 export default function Landing() {
@@ -258,6 +419,8 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      <DevicePreview c={c} />
 
       {/* Valor real de hoy */}
       <section className="mx-auto max-w-6xl px-5 pb-20">
