@@ -351,6 +351,35 @@ export default function Subscriptions() {
     }
   }
 
+  // Pausar/reactivar: status 'paused' no se cobra (el cobro automático y el
+  // cron solo procesan 'active'). Al reactivar, si la fecha ya pasó durante
+  // la pausa, se avanza al próximo ciclo futuro: nada de cobros atrasados.
+  const togglePause = async (sub: Subscription) => {
+    if (!user?.id) return
+    if (sub.status === 'active') {
+      const { error } = await supabase.from('subscriptions')
+        .update({ status: 'paused' }).eq('id', sub.id).eq('profile_id', user.id)
+      if (!error) fetchSubscriptions()
+    } else {
+      let next = parseLocalDate(sub.next_billing_date)
+      const today = new Date(); today.setHours(0, 0, 0, 0)
+      const step = () => {
+        if (sub.billing_cycle === 'weekly') next.setDate(next.getDate() + 7)
+        else if (sub.billing_cycle === 'quarterly') next.setMonth(next.getMonth() + 3)
+        else if (sub.billing_cycle === 'yearly' || sub.billing_cycle === 'annual') next.setFullYear(next.getFullYear() + 1)
+        else next.setMonth(next.getMonth() + 1)
+      }
+      let guard = 0
+      while (next < today && guard++ < 60) step()
+      const p = (x: number) => String(x).padStart(2, '0')
+      const nextStr = `${next.getFullYear()}-${p(next.getMonth() + 1)}-${p(next.getDate())}`
+      const { error } = await supabase.from('subscriptions')
+        .update({ status: 'active', next_billing_date: nextStr })
+        .eq('id', sub.id).eq('profile_id', user.id)
+      if (!error) fetchSubscriptions()
+    }
+  }
+
   const categoryLabels: Record<string, string> = {
     streaming: 'Streaming',
     software: 'Software',
@@ -687,7 +716,7 @@ export default function Subscriptions() {
                       )}
                       {sub.status !== 'active' && (
                         <span className="ml-2 rounded-full bg-[#12294d] px-2 py-0.5 text-xs font-semibold text-slate-300">
-                          {sub.status}
+                          {sub.status === 'paused' ? (es ? '⏸️ Pausada' : '⏸️ Paused') : sub.status}
                         </span>
                       )}
                     </p>
@@ -712,6 +741,9 @@ export default function Subscriptions() {
                       )}
                       <p className="text-xs text-slate-400">≈ {money(myMonthly(sub))}{es ? '/mes' : '/mo'} · {money(myMonthly(sub) * 12)}{es ? '/año' : '/yr'}</p>
                     </div>
+                    <button onClick={() => togglePause(sub)} className="text-amber-300 hover:text-amber-100 font-semibold text-sm whitespace-nowrap">
+                      {sub.status === 'active' ? (es ? '⏸️ Pausar' : '⏸️ Pause') : (es ? '▶️ Reactivar' : '▶️ Resume')}
+                    </button>
                     <button onClick={() => handleEdit(sub)} className="text-cyan-300 hover:text-cyan-100 font-semibold" aria-label={es ? 'Editar' : 'Edit'}>✏️</button>
                     <button onClick={() => handleDelete(sub.id)} className="text-red-400 hover:text-red-300 font-semibold" aria-label={es ? 'Eliminar' : 'Delete'}>🗑️</button>
                   </div>

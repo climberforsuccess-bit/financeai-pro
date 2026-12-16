@@ -10,6 +10,7 @@ import aiRoutes from './routes/aiRoutes.js'
 import subscriptionsRoutes from './routes/subscriptions.js'
 import welcomeRoutes from './routes/welcome.js'
 import assetsRoutes from './routes/assets.js'
+import budgetsRoutes from './routes/budgets.js'
 import cronRoutes from './routes/cron.js'
 import adminRoutes from './routes/admin.js'
 import promoRoutes from './routes/promo.js'
@@ -62,6 +63,7 @@ app.use((req, res, next) =>
     app.use('/api/subscriptions', authMiddleware, subscriptionsRoutes)
     app.use('/api/welcome', authMiddleware, welcomeRoutes)
     app.use('/api/assets', authMiddleware, assetsRoutes)
+    app.use('/api/budgets', authMiddleware, budgetsRoutes)
     app.use('/api/cron', cronRoutes)
     app.use('/api/admin', authMiddleware, adminRoutes)
     app.use('/api/promo', authMiddleware, promoRoutes)

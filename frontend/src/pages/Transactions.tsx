@@ -87,6 +87,37 @@ export default function Transactions() {
 
   const [cards, setCards] = useState<any[]>([])
 
+  // Presupuestos por categoría: la persona pone su límite, la app no asume.
+  const [budgets, setBudgets] = useState<any[]>([])
+  const [budgetsReady, setBudgetsReady] = useState<boolean | null>(null)
+  const [budgetForm, setBudgetForm] = useState({ category: 'food', monthly_limit: '' })
+  const loadBudgets = () => {
+    apiClient.get('/api/budgets')
+      .then((r) => { setBudgets(r.data.data || []); setBudgetsReady(r.data.configured !== false) })
+      .catch(() => setBudgetsReady(false))
+  }
+  useEffect(() => { if (user?.id) loadBudgets() }, [user?.id])
+  const saveBudget = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const limit = parseFloat(budgetForm.monthly_limit)
+    if (!limit || limit <= 0) return
+    try {
+      await apiClient.post('/api/budgets', { category: budgetForm.category, monthly_limit: limit })
+      setBudgetForm({ ...budgetForm, monthly_limit: '' })
+      loadBudgets()
+    } catch { setBudgetsReady(false) }
+  }
+  const deleteBudget = async (id: string) => {
+    try { await apiClient.delete(`/api/budgets/${id}`); loadBudgets() } catch { /* sin romper */ }
+  }
+  const spentThisMonth = (category: string) => {
+    const now = new Date()
+    const mk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    return transactions
+      .filter((tx) => tx.type === 'expense' && tx.category === category && dateKey(tx.date).startsWith(mk))
+      .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)
+  }
+
   useEffect(() => {
     if (!user?.id) return
     loadTransactions()
@@ -377,6 +408,93 @@ export default function Transactions() {
           <p className="text-slate-400 text-sm mt-6">
             {es ? 'Aún no hay gastos registrados este mes.' : 'No expenses logged yet this month.'}
           </p>
+        )}
+      </div>
+
+      {/* PRESUPUESTOS DEL MES: límite que pone la persona, alerta 75%/100% */}
+      <div className="rounded-2xl p-6 mb-6 bg-[#132c4f] border border-cyan-300/30">
+        <h2 className="text-xl font-bold text-white mb-1">
+          {es ? '🎯 Presupuestos del mes' : '🎯 Monthly budgets'}
+        </h2>
+        {budgetsReady === false ? (
+          <p className="text-slate-400 text-sm">
+            {es
+              ? 'Los presupuestos se activan en breve. Mientras tanto, tus movimientos siguen igual.'
+              : 'Budgets are being switched on shortly. Your transactions keep working as usual.'}
+          </p>
+        ) : (
+          <>
+            <p className="text-slate-400 text-sm mb-4">
+              {es
+                ? 'Tú pones el límite por categoría; te avisamos al 75% y si te pasas.'
+                : 'You set the limit per category; we flag it at 75% and if you go over.'}
+            </p>
+            {budgets.length === 0 ? (
+              <p className="text-slate-300 text-sm mb-4">
+                {es
+                  ? 'Aún no tienes presupuestos. Crea el primero: elige una categoría y cuánto quieres gastar como máximo este mes.'
+                  : 'No budgets yet. Create your first: pick a category and the most you want to spend this month.'}
+              </p>
+            ) : (
+              <ul className="space-y-4 mb-5">
+                {budgets.map((b) => {
+                  const spent = spentThisMonth(b.category)
+                  const limit = Number(b.monthly_limit) || 0
+                  const pct = limit > 0 ? (spent / limit) * 100 : 0
+                  const bar = pct >= 100 ? 'bg-red-400' : pct >= 75 ? 'bg-amber-400' : 'bg-green-400'
+                  return (
+                    <li key={b.id}>
+                      <div className="flex justify-between gap-3 text-sm mb-1">
+                        <span className="text-slate-100 font-medium">{translateCategory(b.category)}</span>
+                        <span className="text-slate-300 whitespace-nowrap">
+                          <b className="text-white">{money(spent)}</b> / {money(limit)}
+                          <button onClick={() => deleteBudget(b.id)} className="ml-2 text-red-400 hover:text-red-300" aria-label={es ? 'Borrar presupuesto' : 'Delete budget'}>🗑️</button>
+                        </span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-slate-700 overflow-hidden">
+                        <div className={`h-full ${bar} rounded-full`} style={{ width: `${Math.min(100, pct)}%` }} />
+                      </div>
+                      {pct >= 100 ? (
+                        <p className="text-red-400 text-xs mt-1 font-semibold">
+                          {es ? `🚨 Te pasaste por ${money(spent - limit)} (${pct.toFixed(0)}%)` : `🚨 Over by ${money(spent - limit)} (${pct.toFixed(0)}%)`}
+                        </p>
+                      ) : pct >= 75 ? (
+                        <p className="text-amber-300 text-xs mt-1 font-semibold">
+                          {es ? `⚠️ Vas en ${pct.toFixed(0)}% — te quedan ${money(limit - spent)}` : `⚠️ You're at ${pct.toFixed(0)}% — ${money(limit - spent)} left`}
+                        </p>
+                      ) : (
+                        <p className="text-slate-400 text-xs mt-1">
+                          {es ? `Vas en ${pct.toFixed(0)}% — te quedan ${money(limit - spent)}` : `You're at ${pct.toFixed(0)}% — ${money(limit - spent)} left`}
+                        </p>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            <form onSubmit={saveBudget} className="flex flex-wrap gap-2">
+              <select
+                value={budgetForm.category}
+                onChange={(e) => setBudgetForm({ ...budgetForm, category: e.target.value })}
+                className="border rounded-lg px-3 py-2 bg-[#0d2242] text-white"
+                aria-label={es ? 'Categoría' : 'Category'}
+              >
+                {categories.filter((c) => c !== 'salary').map((cat) => (
+                  <option key={cat} value={cat}>{translateCategory(cat)}</option>
+                ))}
+              </select>
+              <input
+                type="number" min="1" step="0.01" required
+                placeholder={es ? 'Límite mensual $' : 'Monthly limit $'}
+                value={budgetForm.monthly_limit}
+                onChange={(e) => setBudgetForm({ ...budgetForm, monthly_limit: e.target.value })}
+                className="border rounded-lg px-3 py-2 w-40"
+              />
+              <button type="submit" className="bg-cyan-300 text-[#081426] font-bold px-4 py-2 rounded-lg hover:bg-cyan-200">
+                {es ? 'Guardar presupuesto' : 'Save budget'}
+              </button>
+            </form>
+          </>
         )}
       </div>
 

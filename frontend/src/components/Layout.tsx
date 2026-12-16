@@ -150,6 +150,15 @@ export default function Layout({ children }: LayoutProps) {
               {(sidebarOpen || mobileOpen) && <span>{item.label}</span>}
             </button>
           ))}
+          <a
+            href={`mailto:climberforsuccess@gmail.com?subject=${encodeURIComponent('FinanceAI Pro feedback')}`}
+            title={!sidebarOpen && !mobileOpen ? (language === 'es' ? 'Danos tu opinión' : 'Give us feedback') : undefined}
+            aria-label={language === 'es' ? 'Danos tu opinión' : 'Give us feedback'}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg transition text-sm text-cyan-200 hover:bg-[#132c4f] focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+          >
+            <span className="flex-shrink-0 text-lg leading-none">💬</span>
+            {(sidebarOpen || mobileOpen) && <span>{language === 'es' ? 'Danos tu opinión' : 'Give us feedback'}</span>}
+          </a>
         </nav>
 
         {/* User & Logout */}
