@@ -28,6 +28,12 @@ export function invalidateApiCache() {
   getCache.clear()
 }
 
+// Una escritura puede venir de un componente global (p. ej. el escáner de
+// recibos en Layout) mientras otra pantalla ya está montada con datos en
+// estado. Invalidar la caché no basta: nadie vuelve a pedir. Este evento
+// avisa a las pantallas montadas para que recarguen sin refrescar la página.
+export const DATA_CHANGED_EVENT = 'financeai:data-changed'
+
 // Al cambiar la sesión, la caché muere: jamás datos de otra cuenta.
 supabase.auth.onAuthStateChange(() => invalidateApiCache())
 
@@ -56,7 +62,17 @@ for (const method of ['post', 'put', 'patch', 'delete'] as const) {
   const raw = (apiClient as any)[method].bind(apiClient)
   ;(apiClient as any)[method] = (...args: any[]) => {
     invalidateApiCache()
-    return raw(...args).finally(invalidateApiCache)
+    return raw(...args)
+      .then((r: any) => {
+        invalidateApiCache()
+        try {
+          window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT, {
+            detail: { method, url: String(args[0] || '') },
+          }))
+        } catch { /* sin ventana (tests): nada que avisar */ }
+        return r
+      })
+      .finally(invalidateApiCache)
   }
 }
 

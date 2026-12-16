@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuthStore } from '../stores/authStore'
 import { useLanguage } from '../context/LanguageContext'
-import apiClient from '../services/apiClient'
+import apiClient, { DATA_CHANGED_EVENT } from '../services/apiClient'
 import { Trash2, Edit2, Plus, Download } from 'lucide-react'
 import { categoryLabel, paymentMethodLabel } from '../lib/labels'
 
@@ -112,9 +112,9 @@ export default function Transactions() {
       .catch(() => setCards([]))
   }, [user?.id])
 
-  const loadTransactions = async () => {
+  const loadTransactions = async (silent = false) => {
     try {
-      setLoading(true)
+      if (!silent) setLoading(true)
       setError(null)
       const response = await apiClient.get('/api/transactions')
       setTransactions(response.data.data || response.data || [])
@@ -122,9 +122,24 @@ export default function Transactions() {
       console.error('Error loading transactions:', err)
       setError(err.response?.data?.error || err.message || 'Error al cargar transacciones')
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
+
+  // El escáner de recibos (y cualquier escritura fuera de esta pantalla)
+  // guarda sin remontar Movimientos: sin este aviso, lista y resumen del
+  // mes quedaban con el estado viejo hasta recargar la página. El resumen
+  // se deriva de `transactions`, así que recargar basta para ambos.
+  const reloadRef = useRef(() => {})
+  reloadRef.current = () => { loadTransactions(true); loadBudgets() }
+  useEffect(() => {
+    const onDataChanged = (e: Event) => {
+      const url = String((e as CustomEvent).detail?.url || '')
+      if (url.startsWith('/api/transaction') || url.startsWith('/api/budgets')) reloadRef.current()
+    }
+    window.addEventListener(DATA_CHANGED_EVENT, onDataChanged)
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, onDataChanged)
+  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
