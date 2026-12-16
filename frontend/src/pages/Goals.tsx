@@ -242,7 +242,7 @@ export default function Goals() {
   const goalCard = (goal: Goal, big = false) => {
     const pct = Math.min((Number(goal.current_amount) / Number(goal.target_amount)) * 100, 100)
     return (
-      <div key={goal.id} className={`bg-[#0e2140] rounded-2xl shadow p-5 ${big ? 'border border-cyan-300/40' : ''}`}>
+      <div key={goal.id} className={`bg-[#132c4f] rounded-2xl shadow p-5 ${big ? 'border border-cyan-300/40' : ''}`}>
         <div className="flex justify-between items-start gap-2">
           <div>
             <h3 className={`${big ? 'text-2xl' : 'text-lg'} font-bold text-white`}>{goal.name}</h3>
@@ -266,7 +266,7 @@ export default function Goals() {
             placeholder={es ? 'Aportar $' : 'Add $'}
             value={contrib[goal.id] || ''}
             onChange={(e) => setContrib({ ...contrib, [goal.id]: e.target.value })}
-            className="w-28 bg-[#0a1a33] border border-slate-600 rounded px-3 py-2 text-white" />
+            className="w-28 bg-[#0d2242] border border-slate-600 rounded px-3 py-2 text-white" />
           <button onClick={() => handleContribute(goal)}
             className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">
             {es ? 'Aportar' : 'Add'}
@@ -299,12 +299,12 @@ export default function Goals() {
               <input type="number" min="0" step="0.01" inputMode="decimal" placeholder="$"
                 value={f.amount} aria-label={es ? 'Monto del recordatorio' : 'Reminder amount'}
                 onChange={(e) => setReminderForm({ ...reminderForm, [goal.id]: { ...f, amount: e.target.value } })}
-                className="w-24 bg-[#0a1a33] border border-slate-600 rounded px-2 py-1.5 text-white" />
+                className="w-24 bg-[#0d2242] border border-slate-600 rounded px-2 py-1.5 text-white" />
               <span className="text-slate-300">{es ? 'el día' : 'on day'}</span>
               <input type="number" min="1" max="31" inputMode="numeric" placeholder="1-31"
                 value={f.day} aria-label={es ? 'Día del mes' : 'Day of month'}
                 onChange={(e) => setReminderForm({ ...reminderForm, [goal.id]: { ...f, day: e.target.value } })}
-                className="w-20 bg-[#0a1a33] border border-slate-600 rounded px-2 py-1.5 text-white" />
+                className="w-20 bg-[#0d2242] border border-slate-600 rounded px-2 py-1.5 text-white" />
               <button className="bg-cyan-700 text-white px-3 py-1.5 rounded-lg"
                 onClick={() => {
                   const amount = parseFloat(f.amount), day = parseInt(f.day, 10)
@@ -342,30 +342,30 @@ export default function Goals() {
       </div>
 
       {showForm && (
-        <div className="bg-[#0e2140] rounded-2xl shadow p-6 mb-8">
+        <div className="bg-[#132c4f] rounded-2xl shadow p-6 mb-8">
           <h2 className="text-2xl font-bold mb-4 text-white">
             {editingId ? (es ? 'Editar Meta' : 'Edit Goal') : (es ? 'Nueva Meta' : 'New Goal')}
           </h2>
           <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <input type="text" placeholder={es ? 'Nombre' : 'Name'} value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className="border rounded px-3 py-2 bg-[#0a1a33] text-white" required />
+              className="border rounded px-3 py-2 bg-[#0d2242] text-white" required />
             <input type="number" step="0.01" placeholder={es ? 'Monto Meta' : 'Target Amount'} value={formData.target_amount}
               onChange={(e) => setFormData({ ...formData, target_amount: e.target.value })}
-              className="border rounded px-3 py-2 bg-[#0a1a33] text-white" required />
+              className="border rounded px-3 py-2 bg-[#0d2242] text-white" required />
             <input type="number" step="0.01" placeholder={es ? 'Monto Actual' : 'Current Amount'} value={formData.current_amount}
               onChange={(e) => setFormData({ ...formData, current_amount: e.target.value })}
-              className="border rounded px-3 py-2 bg-[#0a1a33] text-white" />
+              className="border rounded px-3 py-2 bg-[#0d2242] text-white" />
             <input type="date" value={formData.deadline}
               onChange={(e) => setFormData({ ...formData, deadline: e.target.value })}
-              className="border rounded px-3 py-2 bg-[#0a1a33] text-white" />
+              className="border rounded px-3 py-2 bg-[#0d2242] text-white" />
             <select value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              className="border rounded px-3 py-2 bg-[#0a1a33] text-white" required>
+              className="border rounded px-3 py-2 bg-[#0d2242] text-white" required>
               <option value="">{es ? 'Categoría' : 'Category'}</option>
               {Object.entries(categoryLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
             <select value={formData.currency} onChange={(e) => setFormData({ ...formData, currency: e.target.value })}
-              className="border rounded px-3 py-2 bg-[#0a1a33] text-white">
+              className="border rounded px-3 py-2 bg-[#0d2242] text-white">
               {['USD', 'MXN', 'COP', 'ARS', 'CLP'].map(c => <option key={c} value={c}>{c}</option>)}
             </select>
             <label className="flex items-center gap-2 md:col-span-2 text-slate-200">
@@ -376,7 +376,7 @@ export default function Goals() {
             {formData.is_recurring && (
               <select value={formData.recurrence_frequency}
                 onChange={(e) => setFormData({ ...formData, recurrence_frequency: e.target.value })}
-                className="border rounded px-3 py-2 bg-[#0a1a33] text-white">
+                className="border rounded px-3 py-2 bg-[#0d2242] text-white">
                 <option value="">{es ? 'Frecuencia' : 'Frequency'}</option>
                 <option value="weekly">{es ? 'Semanal' : 'Weekly'}</option>
                 <option value="monthly">{es ? 'Mensual' : 'Monthly'}</option>
@@ -405,7 +405,7 @@ export default function Goals() {
         const visible = months.filter(m => !dismissed.includes(`emergency-${m}`))
         if (floor.missing.length === 0 && floor.total > 0 && visible.length === 0) return null
         return (
-          <section className="bg-[#0a1a33] border border-cyan-300/30 rounded-2xl p-5 mb-6">
+          <section className="bg-[#0d2242] border border-cyan-300/30 rounded-2xl p-5 mb-6">
             <h2 className="text-lg font-bold text-cyan-200 mb-1">💡 {es ? 'Metas sugeridas para ti' : 'Suggested goals for you'}</h2>
             {floor.total > 0 && floor.missing.length === 0 ? (
               <>
@@ -421,7 +421,7 @@ export default function Goals() {
                       ? (es ? 'Fondo de emergencia · 1 año' : 'Emergency fund · 1 year')
                       : (es ? `Fondo de emergencia · ${m} ${m === 1 ? 'mes' : 'meses'}` : `Emergency fund · ${m} ${m === 1 ? 'month' : 'months'}`)
                     return (
-                      <div key={m} className="bg-[#0e2140] rounded-xl p-4">
+                      <div key={m} className="bg-[#132c4f] rounded-xl p-4">
                         <p className="text-white font-semibold text-sm">{label}</p>
                         <p className="text-cyan-300 text-2xl font-bold mt-1">{money(amount)}</p>
                         <p className="text-xs text-slate-400 mt-1">
@@ -473,7 +473,7 @@ export default function Goals() {
       })()}
 
       {goals.length === 0 ? (
-        <div className="bg-[#0e2140] rounded-2xl p-8 text-center text-slate-300">
+        <div className="bg-[#132c4f] rounded-2xl p-8 text-center text-slate-300">
           <p className="text-lg mb-2">{es ? 'Sin metas todavía.' : 'No goals yet.'}</p>
           <p className="text-sm text-slate-400">
             {es ? 'La primera que vale oro: tu fondo de emergencia.' : 'The first one worth gold: your emergency fund.'}
@@ -491,7 +491,7 @@ export default function Goals() {
           )}
 
           {hero && attack && (
-            <section className="bg-[#0a1a33] border border-amber-300/30 rounded-2xl p-5 mb-6">
+            <section className="bg-[#0d2242] border border-amber-300/30 rounded-2xl p-5 mb-6">
               <h2 className="text-lg font-bold text-amber-200 mb-1">🔗 {es ? 'Tus dos frentes, conectados' : 'Your two fronts, connected'}</h2>
               {freedChoice === 'goal' && debtBoost ? (
                 <>
@@ -536,7 +536,7 @@ export default function Goals() {
               <h2 className="text-xl font-bold text-green-300 mb-3">🎉 {es ? 'Metas completadas' : 'Completed goals'}</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {completed.map(g => (
-                  <div key={g.id} className="bg-[#0e2140] border border-green-400/40 rounded-2xl p-5">
+                  <div key={g.id} className="bg-[#132c4f] border border-green-400/40 rounded-2xl p-5">
                     <h3 className="text-lg font-bold text-white">✅ {g.name}</h3>
                     <p className="text-green-300 font-semibold mt-1">{money(Number(g.target_amount), g.currency)} {es ? 'alcanzados' : 'reached'}</p>
                     <p className="text-sm text-slate-400">

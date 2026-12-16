@@ -261,7 +261,7 @@ export default function Cards() {
             .filter((a) => a.util > 30)
             .sort((a, b) => b.util - a.util)
           return (
-            <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
+            <div className="bg-[#132c4f] rounded-lg shadow p-6 mb-8">
               <h2 className="text-xl font-bold mb-4 text-white">
                 {language === 'es' ? 'Resumen de crédito' : 'Credit summary'}
               </h2>
@@ -311,7 +311,7 @@ export default function Cards() {
           const creditWithBalance = cards.filter((c) => (c.card_type || 'credit') === 'credit' && Number(c.balance) > 0)
           if (creditWithBalance.length === 0) return null
           return (
-            <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
+            <div className="bg-[#132c4f] rounded-lg shadow p-6 mb-8">
               <h2 className="text-xl font-bold mb-4 text-white">
                 {language === 'es' ? 'Próximos vencimientos' : 'Upcoming due dates'}
               </h2>
@@ -382,7 +382,7 @@ export default function Cards() {
           const bestStatement = best ? cardStatementInfo(best.card) : null
           const bestDue = best?.card.due_day ? cardDueInfo(Number(best.card.due_day)) : null
           return (
-            <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
+            <div className="bg-[#132c4f] rounded-lg shadow p-6 mb-8">
               <h2 className="text-xl font-bold mb-1 text-white">{es ? '¿Cuánto me cuesta esta compra?' : 'What will this purchase cost me?'}</h2>
               <p className="text-slate-400 text-sm mb-4">{es ? 'Escribe el monto y te decimos qué tarjeta duele menos: menor APR sin pasar del 30% de uso. Sin IA, sin gastar cuota.' : 'Enter the amount and we tell you which card hurts least: lowest APR without going over 30% usage. No AI, no quota spent.'}</p>
               <div className="flex items-center gap-2 max-w-xs">
@@ -599,7 +599,7 @@ export default function Cards() {
 
         {payCard && (
           <div className="fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setPayCard(null)}>
-            <form onSubmit={handlePayCard} onClick={(e) => e.stopPropagation()} className="bg-[#0e2140] w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6 shadow-xl">
+            <form onSubmit={handlePayCard} onClick={(e) => e.stopPropagation()} className="bg-[#132c4f] w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-6 shadow-xl">
               <h2 className="text-lg font-bold text-white mb-1">{language === 'es' ? `Registrar pago — ${payCard.name}` : `Record payment — ${payCard.name}`}</h2>
               <p className="text-sm text-slate-400 mb-4">{language === 'es' ? 'Saldo actual' : 'Current balance'}: ${(Number(payCard.balance) || 0).toFixed(2)}</p>
               <label className="block text-sm text-slate-300 mb-1">{language === 'es' ? 'Monto del pago' : 'Payment amount'}</label>
@@ -619,7 +619,7 @@ export default function Cards() {
 
         {aiCard && (
           <div className="fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setAiCard(null)}>
-            <div onClick={(e) => e.stopPropagation()} className="bg-[#0e2140] w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-xl p-5 max-h-[88vh] overflow-y-auto">
+            <div onClick={(e) => e.stopPropagation()} className="bg-[#132c4f] w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-xl p-5 max-h-[88vh] overflow-y-auto">
               <div className="flex items-start justify-between gap-3 mb-1">
                 <h2 className="text-lg font-bold text-white">{language === 'es' ? `IA sobre ${aiCard.name}` : `AI about ${aiCard.name}`}</h2>
                 <button onClick={() => setAiCard(null)} aria-label={language === 'es' ? 'Cerrar' : 'Close'} className="p-1.5 text-slate-300 hover:text-white"><X size={20} /></button>

@@ -304,7 +304,7 @@ export default function Transactions() {
         <div className="flex gap-2">
           <button
             onClick={exportCsv}
-            className="bg-[#0e2140] border border-cyan-300/40 text-cyan-200 font-semibold px-3 sm:px-4 py-2 rounded-lg hover:bg-[#12294d] flex items-center gap-2 text-sm sm:text-base"
+            className="bg-[#132c4f] border border-cyan-300/40 text-cyan-200 font-semibold px-3 sm:px-4 py-2 rounded-lg hover:bg-[#12294d] flex items-center gap-2 text-sm sm:text-base"
           >
             <Download size={18} /> CSV
           </button>
@@ -318,7 +318,7 @@ export default function Transactions() {
       </div>
 
       {/* 1. HÉROE DEL MES */}
-      <div className="rounded-2xl p-6 sm:p-8 mb-6 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-cyan-300/30">
+      <div className="rounded-2xl p-6 sm:p-8 mb-6 bg-gradient-to-br from-[#132c4f] to-[#081426] border border-cyan-300/30">
         <p className="text-slate-300 text-sm capitalize">
           {es ? `Gasto de ${hero.monthName} (día 1 a hoy, ${hero.today})` : `Spending in ${hero.monthName} (day 1 to today, ${hero.today})`}
         </p>
@@ -381,7 +381,7 @@ export default function Transactions() {
       </div>
 
       {showForm && (
-        <div className="bg-[#0e2140] rounded-lg shadow p-4 sm:p-6 mb-8">
+        <div className="bg-[#132c4f] rounded-lg shadow p-4 sm:p-6 mb-8">
           <h2 className="text-2xl font-bold mb-6">{editingId ? t('transactions.editTitle') : t('transactions.newTitle')}</h2>
           {(() => {
             const amt = parseFloat(formData.amount)
@@ -552,7 +552,7 @@ export default function Transactions() {
       )}
 
       {/* FILTROS */}
-      <div className="bg-[#0e2140] rounded-lg shadow p-4 mb-4">
+      <div className="bg-[#132c4f] rounded-lg shadow p-4 mb-4">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           <input
             type="text"
@@ -620,7 +620,7 @@ export default function Transactions() {
       </p>
 
       {/* 3. LISTA AGRUPADA POR DÍA */}
-      <div className="bg-[#0e2140] rounded-xl shadow overflow-hidden">
+      <div className="bg-[#132c4f] rounded-xl shadow overflow-hidden">
         {grouped.length > 0 ? grouped.map(group => (
           <div key={group.key}>
             <div className="flex justify-between items-center gap-3 px-4 py-2.5 bg-[#12294d] border-b border-white/5">
@@ -631,7 +631,7 @@ export default function Transactions() {
             </div>
             <ul className="divide-y divide-slate-700/60">
               {group.items.map(tx => (
-                <li key={tx.id} className="flex items-center gap-3 px-4 py-3 hover:bg-[#0a1a33]">
+                <li key={tx.id} className="flex items-center gap-3 px-4 py-3 hover:bg-[#0d2242]">
                   <div className="flex-1 min-w-0">
                     <p className="text-slate-100 truncate">{tx.description}</p>
                     <p className="text-xs text-slate-400 truncate">

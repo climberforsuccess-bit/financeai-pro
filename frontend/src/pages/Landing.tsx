@@ -233,14 +233,14 @@ export default function Landing() {
           <span className="absolute -top-3 right-3 z-10 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-[#081426]">
             {c.example}
           </span>
-          <div className="rounded-3xl border border-white/10 bg-[#0e2140] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
+          <div className="rounded-3xl border border-white/10 bg-[#132c4f] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
             <p className="text-sm text-slate-400">{c.mockFree}</p>
             <p className="mt-1 text-4xl font-extrabold text-cyan-300">{c.mockDate}</p>
             <p className="mt-1 text-sm text-slate-300">{c.mockMonths}</p>
             <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/10">
               <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400" />
             </div>
-            <div className="mt-6 rounded-2xl bg-gradient-to-br from-indigo-700 via-blue-800 to-[#0e2140] p-5 shadow-lg">
+            <div className="mt-6 rounded-2xl bg-gradient-to-br from-indigo-700 via-blue-800 to-[#132c4f] p-5 shadow-lg">
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-xs uppercase tracking-widest text-blue-200">Banco Ejemplo</p>
@@ -266,7 +266,7 @@ export default function Landing() {
         </h2>
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {c.services.map((s) => (
-            <article key={s.title} className="rounded-2xl border border-white/10 bg-[#0e2140] p-6 transition hover:border-cyan-300/40">
+            <article key={s.title} className="rounded-2xl border border-white/10 bg-[#132c4f] p-6 transition hover:border-cyan-300/40">
               <p className="text-3xl" aria-hidden="true">{s.icon}</p>
               <h3 className="mt-3 text-lg font-semibold text-cyan-200">{s.title}</h3>
               <p className="mt-2 text-slate-300">{s.text}</p>
@@ -280,7 +280,7 @@ export default function Landing() {
         <h2 className="text-center text-3xl font-bold sm:text-4xl">{c.howTitle}</h2>
         <div className="mt-12 grid gap-6 md:grid-cols-3">
           {c.steps.map((s) => (
-            <div key={s.n} className="rounded-2xl border border-white/10 bg-[#0e2140] p-6 text-center">
+            <div key={s.n} className="rounded-2xl border border-white/10 bg-[#132c4f] p-6 text-center">
               <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cyan-300 text-xl font-extrabold text-[#081426]">{s.n}</span>
               <h3 className="mt-4 text-lg font-semibold">{s.title}</h3>
               <p className="mt-2 text-slate-300">{s.text}</p>
@@ -293,14 +293,14 @@ export default function Landing() {
       <section className="mx-auto max-w-6xl px-5 pb-20">
         <h2 className="text-center text-3xl font-bold sm:text-4xl">{c.plansTitle}</h2>
         <div className="mx-auto mt-12 grid max-w-5xl gap-6 md:grid-cols-3">
-          <article className="rounded-3xl border border-white/10 bg-[#0e2140] p-8">
+          <article className="rounded-3xl border border-white/10 bg-[#132c4f] p-8">
             <h3 className="text-xl font-bold">{c.freeName}</h3>
             <p className="mt-3 text-4xl font-extrabold">{c.freePrice}</p>
             <ul className="mt-6 space-y-3 text-slate-300">
               {c.freeItems.map((i) => <li key={i}>✅ {i}</li>)}
             </ul>
           </article>
-          <article className="rounded-3xl border border-amber-400/50 bg-[#0e2140] p-8">
+          <article className="rounded-3xl border border-amber-400/50 bg-[#132c4f] p-8">
             <h3 className="text-xl font-bold text-amber-300">{c.proName}</h3>
             <p className="mt-3 text-2xl font-extrabold">{c.proPrice}</p>
             <ul className="mt-6 space-y-3 text-slate-300">
@@ -328,7 +328,7 @@ export default function Landing() {
         <h2 className="text-center text-3xl font-bold sm:text-4xl">{c.faqTitle}</h2>
         <div className="mt-10 space-y-4">
           {c.faqs.map((f) => (
-            <article key={f.q} className="rounded-2xl border border-white/10 bg-[#0e2140] p-6">
+            <article key={f.q} className="rounded-2xl border border-white/10 bg-[#132c4f] p-6">
               <h3 className="font-semibold text-cyan-200">{f.q}</h3>
               <p className="mt-2 text-slate-300">{f.a}</p>
             </article>

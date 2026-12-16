@@ -167,7 +167,7 @@ export default function Admin() {
       <h1 className="text-2xl font-bold text-white">Admin</h1>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {cards.map((c) => (
-          <div key={c.label} className="bg-[#0e2140] rounded-xl p-4">
+          <div key={c.label} className="bg-[#132c4f] rounded-xl p-4">
             <p className="text-xs uppercase tracking-wide text-slate-400">
               {c.label}
             </p>
@@ -176,7 +176,7 @@ export default function Admin() {
         ))}
       </div>
 
-      <div className="bg-[#0e2140] rounded-xl p-4 overflow-x-auto">
+      <div className="bg-[#132c4f] rounded-xl p-4 overflow-x-auto">
         <h2 className="text-lg font-semibold text-white mb-3">
           {es ? 'Usuarios recientes' : 'Recent users'}
         </h2>
@@ -232,7 +232,7 @@ export default function Admin() {
         </table>
       </div>
 
-      <div className="bg-[#0e2140] rounded-xl p-4">
+      <div className="bg-[#132c4f] rounded-xl p-4">
         <h2 className="text-lg font-semibold text-white mb-1">
           {es ? 'Códigos promocionales' : 'Promo codes'}
         </h2>

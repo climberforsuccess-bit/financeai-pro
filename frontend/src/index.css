@@ -25,15 +25,41 @@ html {
 /* Tema oscuro: formularios legibles en toda la app */
 label { color: #cbd5e1; }
 input, select, textarea {
-  background-color: #0a1a33;
+  background-color: #0d2242;
   color: #ffffff;
   border-color: rgba(255,255,255,0.2);
 }
 input::placeholder, textarea::placeholder { color: #94a3b8; }
-select option { background-color: #0e2140; color: #ffffff; }
+select option { background-color: #132c4f; color: #ffffff; }
 input[type="date"] { color-scheme: dark; }
 
 /* Tema oscuro: tablas legibles en toda la app */
 table { color: #e2e8f0; }
 th { color: #cbd5e1; }
 td { color: #f1f5f9; }
+
+/* Contraste y bordes como la app antigua (15-dic-2026) */
+body {
+  background:
+    radial-gradient(900px 420px at 85% -10%, rgba(34,211,238,0.14), transparent 60%),
+    radial-gradient(700px 380px at -10% 0%, rgba(249,115,22,0.08), transparent 55%),
+    #081426;
+  background-attachment: fixed;
+}
+.text-slate-400 { color: #b3c6de !important; }
+.text-slate-500 { color: #9db4d0 !important; }
+.border-slate-600, .border-slate-700 { border-color: rgba(103,232,249,0.38) !important; }
+input, select, textarea {
+  border: 1px solid rgba(103,232,249,0.35);
+  border-radius: 12px;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: #22d3ee;
+  box-shadow: 0 0 0 3px rgba(34,211,238,0.25);
+}
+button { transition: transform .12s ease, filter .12s ease, box-shadow .12s ease; }
+button:hover { filter: brightness(1.08); }
+button:active { transform: scale(0.98); }
+::selection { background: rgba(34,211,238,0.35); }
+h1, h2 { letter-spacing: -0.01em; }

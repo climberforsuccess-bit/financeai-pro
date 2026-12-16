@@ -4,7 +4,7 @@ export default function LanguageToggle() {
   const { language, setLanguage } = useLanguage()
 
   return (
-    <div className="flex items-center gap-1 bg-[#0e2140] border border-white/20 rounded-full p-1">
+    <div className="flex items-center gap-1 bg-[#132c4f] border border-white/20 rounded-full p-1">
       <button
         onClick={() => setLanguage('es')}
         className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-all ${

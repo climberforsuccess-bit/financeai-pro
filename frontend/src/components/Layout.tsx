@@ -123,7 +123,7 @@ export default function Layout({ children }: LayoutProps) {
           {(sidebarOpen || mobileOpen) && (<div><h1 className="text-xl font-bold leading-none">FinanceAI <span className="text-cyan-300">Pro</span></h1><p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-cyan-300/80">By Climberforsuccess</p></div>)}
           <button
             onClick={() => { if (window.innerWidth < 1024) setMobileOpen(false); else setSidebarOpen(!sidebarOpen) }}
-            className="p-2 hover:bg-[#0e2140] rounded transition"
+            className="p-2 hover:bg-[#132c4f] rounded transition"
           >
             {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -138,7 +138,7 @@ export default function Layout({ children }: LayoutProps) {
               aria-label={item.label}
               aria-current={location.pathname === item.path ? 'page' : undefined}
               onClick={() => { navigate(item.path); setMobileOpen(false) }}
-              className={`relative w-full flex items-center gap-3 px-4 py-3 rounded-lg transition text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${location.pathname === item.path ? 'bg-cyan-300/15 text-cyan-200' : 'hover:bg-[#0e2140]'}`}
+              className={`relative w-full flex items-center gap-3 px-4 py-3 rounded-lg transition text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 ${location.pathname === item.path ? 'bg-cyan-300/15 text-cyan-200' : 'hover:bg-[#132c4f]'}`}
             >
               <span className="relative flex-shrink-0">
                 <item.icon size={20} />
@@ -182,7 +182,7 @@ export default function Layout({ children }: LayoutProps) {
           <div className="flex justify-between items-center gap-3">
             <button
               onClick={() => setMobileOpen(true)}
-              className="p-2 hover:bg-[#0e2140] rounded transition text-white lg:hidden"
+              className="p-2 hover:bg-[#132c4f] rounded transition text-white lg:hidden"
               aria-label="Abrir menú"
             >
               <Menu size={22} />

@@ -115,7 +115,7 @@ export default function DebtFreedCelebration({ es, name, freedMonthly, excludeId
     <button type="button" onClick={() => choose(c)} aria-pressed={chosen === c}
       className={`w-full text-left rounded-xl border p-4 transition ${chosen === c
         ? 'border-cyan-300 bg-cyan-300/15'
-        : 'border-white/15 bg-[#0a1a33] hover:border-cyan-300/50'}`}>
+        : 'border-white/15 bg-[#0d2242] hover:border-cyan-300/50'}`}>
       <span className="block font-bold text-white">{title}</span>
       <span className="block text-sm text-slate-300 mt-1">{detail}</span>
     </button>
@@ -125,7 +125,7 @@ export default function DebtFreedCelebration({ es, name, freedMonthly, excludeId
     <div className="fixed inset-0 bg-black/70 flex items-end sm:items-center justify-center z-[60] px-4 py-6"
       onClick={onClose} role="dialog" aria-modal="true"
       aria-label={es ? `Terminaste con ${name}` : `You finished ${name}`}>
-      <div className="bg-[#0e2140] border border-amber-300/40 rounded-2xl shadow-xl w-full sm:max-w-md p-6 max-h-[90vh] overflow-y-auto"
+      <div className="bg-[#132c4f] border border-amber-300/40 rounded-2xl shadow-xl w-full sm:max-w-md p-6 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}>
         <p className="text-4xl text-center" aria-hidden="true">🎉</p>
         <h2 className="text-2xl font-extrabold text-white text-center mt-2">

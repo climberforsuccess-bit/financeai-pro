@@ -18,7 +18,7 @@ function Block({ title, desc, children, danger }: {
   title: string; desc: string; children: ReactNode; danger?: boolean
 }) {
   return (
-    <section className={`bg-[#0e2140] rounded-lg shadow p-5 sm:p-6 mb-5 ${danger ? 'border border-red-500/30' : ''}`}>
+    <section className={`bg-[#132c4f] rounded-lg shadow p-5 sm:p-6 mb-5 ${danger ? 'border border-red-500/30' : ''}`}>
       <h2 className="text-lg sm:text-xl font-bold text-white">{title}</h2>
       <p className="text-slate-400 text-sm mt-1 mb-4">{desc}</p>
       {children}

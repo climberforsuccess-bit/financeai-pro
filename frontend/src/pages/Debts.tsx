@@ -414,7 +414,7 @@ export default function Debts() {
 
       {/* PISO DEL MES + INTERÉS: antes de hablar de método */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <div className="rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-orange-300/40">
+        <div className="rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-[#132c4f] to-[#081426] border border-orange-300/40">
           <p className="text-slate-300 text-sm">{es ? 'Tu pago mínimo mensual total' : 'Your total monthly minimum payment'}</p>
           <p className="text-4xl sm:text-5xl font-extrabold text-orange-300">
             {missingMinimums.length > 0 && activeAllDebts.length > 0 && (
@@ -448,7 +448,7 @@ export default function Debts() {
         </div>
 
         {/* INTERÉS TOTAL AL MES: el enemigo con cifra */}
-        <div className="rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-red-400/30">
+        <div className="rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-[#132c4f] to-[#081426] border border-red-400/30">
           <p className="text-slate-300 text-sm">{es ? 'Interés que pagas cada mes' : 'Interest you pay every month'}</p>
           <p className="text-4xl sm:text-5xl font-extrabold text-red-400">{money(monthlyInterest)}<span className="text-xl text-slate-400">/{es ? 'mes' : 'mo'}</span></p>
           <p className="text-slate-300 mt-2">
@@ -465,14 +465,14 @@ export default function Debts() {
 
       {/* LA PERSONA DECIDE: destino del mínimo liberado */}
       {simulatableDebts.length > 0 && (
-        <div className="rounded-2xl border border-amber-300/30 bg-[#0a1a33] p-6 mb-6">
+        <div className="rounded-2xl border border-amber-300/30 bg-[#0d2242] p-6 mb-6">
           <FreedMinimumSelector es={es} choice={freedChoice} onChange={setFreedChoice} />
         </div>
       )}
 
       {/* ¿Y SI PAGO $X EXTRA? */}
       {simulatableDebts.length > 0 && (
-        <div className="rounded-2xl border border-cyan-300/20 bg-[#0e2140] p-6 mb-8">
+        <div className="rounded-2xl border border-cyan-300/20 bg-[#132c4f] p-6 mb-8">
           <h2 className="text-xl font-bold text-white">{es ? '¿Y si pago extra cada mes?' : 'What if I pay extra every month?'}</h2>
           <div className="mt-4 flex items-center gap-4">
             <input type="range" min={0} max={2000} step={25} value={extraMonthly}
@@ -488,17 +488,17 @@ export default function Debts() {
           )}
           {extraPlan && (extraFinishes ? (
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
-              <div className="rounded-xl border-l-4 border-cyan-300 bg-[#0a1a33] p-4">
+              <div className="rounded-xl border-l-4 border-cyan-300 bg-[#0d2242] p-4">
                 <p className="text-xs uppercase tracking-widest text-slate-400">{es ? 'Libre de deudas el' : 'Debt-free on'}</p>
                 <p className="mt-1 text-xl font-bold text-cyan-200 capitalize">{monthLabel(extraPlan.totalMonths)}</p>
                 <p className="text-xs text-slate-400">{formatMonths(extraPlan.totalMonths)}</p>
               </div>
-              <div className="rounded-xl border-l-4 border-green-400 bg-[#0a1a33] p-4">
+              <div className="rounded-xl border-l-4 border-green-400 bg-[#0d2242] p-4">
                 <p className="text-xs uppercase tracking-widest text-slate-400">{es ? 'Meses que te ahorras' : 'Months you save'}</p>
                 <p className="mt-1 text-xl font-bold text-green-300">{baseFinishes && baselinePlan ? Math.max(0, baselinePlan.totalMonths - extraPlan.totalMonths) : '—'}</p>
                 <p className="text-xs text-slate-400">{es ? 'vs solo mínimos' : 'vs minimums only'}</p>
               </div>
-              <div className="rounded-xl border-l-4 border-green-400 bg-[#0a1a33] p-4">
+              <div className="rounded-xl border-l-4 border-green-400 bg-[#0d2242] p-4">
                 <p className="text-xs uppercase tracking-widest text-slate-400">{es ? 'Interés que te ahorras' : 'Interest you save'}</p>
                 <p className="mt-1 text-xl font-bold text-green-300">{baseFinishes && baselinePlan ? money(Math.max(0, baselinePlan.totalInterestPaid - extraPlan.totalInterestPaid)) : '—'}</p>
                 <p className="text-xs text-slate-400">{es ? `Interés total: ${money(extraPlan.totalInterestPaid)}` : `Total interest: ${money(extraPlan.totalInterestPaid)}`}</p>
@@ -527,7 +527,7 @@ export default function Debts() {
       )}
 
       {showForm && (
-        <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
+        <div className="bg-[#132c4f] rounded-lg shadow p-6 mb-8">
           <h2 className="text-xl font-bold mb-4">{t('debts.addDebt')}</h2>
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             {error && (
@@ -648,7 +648,7 @@ export default function Debts() {
       )}
 
       {/* Simulador de pago de deudas */}
-      <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
+      <div className="bg-[#132c4f] rounded-lg shadow p-6 mb-8">
         <h2 className="text-xl font-bold mb-4">{t('debts.simulator.title')}</h2>
         {simulatableDebts.length === 0 ? (
           <p className="text-slate-400">{t('debts.simulator.noDebts')}</p>
@@ -717,22 +717,22 @@ export default function Debts() {
                   </p>
                 )}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                  <div className="bg-[#0a1a33] rounded-lg p-4">
+                  <div className="bg-[#0d2242] rounded-lg p-4">
                     <p className="text-sm text-slate-300">{t('debts.simulator.monthsToPayoff')}</p>
                     <p className="text-2xl font-bold">{formatMonths(simPlan.totalMonths)}</p>
                   </div>
-                  <div className="bg-[#0a1a33] rounded-lg p-4">
+                  <div className="bg-[#0d2242] rounded-lg p-4">
                     <p className="text-sm text-slate-300">{t('debts.simulator.totalInterest')}</p>
                     <p className="text-2xl font-bold text-red-600">${simPlan.totalInterestPaid.toFixed(2)}</p>
                   </div>
-                  <div className="bg-[#0a1a33] rounded-lg p-4">
+                  <div className="bg-[#0d2242] rounded-lg p-4">
                     <p className="text-sm text-slate-300">{t('debts.simulator.totalPaid')}</p>
                     <p className="text-2xl font-bold">${(totalDebt + simPlan.totalInterestPaid).toFixed(2)}</p>
                   </div>
                 </div>
                 {/* Ventaja / desventaja de la estrategia, como la antigua */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                  <div className="rounded-xl border-t-4 border-green-400 bg-[#0a1a33] p-4">
+                  <div className="rounded-xl border-t-4 border-green-400 bg-[#0d2242] p-4">
                     <p className="text-xs uppercase tracking-widest text-slate-400">Ventaja</p>
                     <p className="mt-2 font-semibold text-white">
                       {strategy === 'avalanche' && 'Menor interés total pagado: atacas primero la tasa más alta.'}
@@ -741,7 +741,7 @@ export default function Debts() {
                       {strategy === 'consolidation' && 'Un solo pago y una sola fecha: simplicidad total.'}
                     </p>
                   </div>
-                  <div className="rounded-xl border-t-4 border-orange-400 bg-[#0a1a33] p-4">
+                  <div className="rounded-xl border-t-4 border-orange-400 bg-[#0d2242] p-4">
                     <p className="text-xs uppercase tracking-widest text-slate-400">Desventaja</p>
                     <p className="mt-2 font-semibold text-white">
                       {strategy === 'avalanche' && 'Menos motivación inicial: la primera deuda puede tardar en caer.'}
@@ -758,7 +758,7 @@ export default function Debts() {
                 <h3 className="text-lg font-semibold mb-2">{t('debts.simulator.payoffOrder')}</h3>
                 <ol className="space-y-2">
                   {simPlan.debts.map((d, i) => (
-                    <li key={d.id} className="flex justify-between bg-[#0a1a33] rounded-lg px-4 py-2">
+                    <li key={d.id} className="flex justify-between bg-[#0d2242] rounded-lg px-4 py-2">
                       <span>
                         {i + 1}. {d.name} — ${Number(d.current_balance).toFixed(2)}
                       </span>
@@ -800,10 +800,10 @@ export default function Debts() {
               const pct = start !== null && start > 0 ? Math.max(0, Math.min(100, (delta! / start) * 100)) : null
               return (
                 <li key={debt.id}
-                  className={`rounded-2xl border p-4 sm:p-5 bg-[#0e2140] ${i === 0 ? 'border-amber-400/60' : 'border-white/10'} ${!debt.isCard ? 'cursor-pointer' : ''}`}
+                  className={`rounded-2xl border p-4 sm:p-5 bg-[#132c4f] ${i === 0 ? 'border-amber-400/60' : 'border-white/10'} ${!debt.isCard ? 'cursor-pointer' : ''}`}
                   onClick={() => !debt.isCard && setSelectedDebt(debt)}>
                   <div className="flex items-start gap-3">
-                    <span className={`flex-none w-9 h-9 rounded-full flex items-center justify-center font-extrabold ${i === 0 ? 'bg-amber-400 text-slate-900' : 'bg-[#0a1a33] text-cyan-300 border border-cyan-300/30'}`}>{i + 1}</span>
+                    <span className={`flex-none w-9 h-9 rounded-full flex items-center justify-center font-extrabold ${i === 0 ? 'bg-amber-400 text-slate-900' : 'bg-[#0d2242] text-cyan-300 border border-cyan-300/30'}`}>{i + 1}</span>
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-white truncate">{debt.card_name || debt.name}</span>
@@ -834,7 +834,7 @@ export default function Debts() {
                             </span>
                             <span className="text-slate-400">{pct.toFixed(0)}%</span>
                           </div>
-                          <div className="h-2 rounded-full bg-[#0a1a33] overflow-hidden">
+                          <div className="h-2 rounded-full bg-[#0d2242] overflow-hidden">
                             <div className={`h-full rounded-full ${delta >= 0 ? 'bg-green-400' : 'bg-red-400'}`} style={{ width: `${delta >= 0 ? pct : 100}%` }} />
                           </div>
                         </div>
@@ -862,13 +862,13 @@ export default function Debts() {
             })}
           </ol>
         ) : (
-          <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-8 text-center text-slate-400">{t('debts.noDebts')}</div>
+          <div className="rounded-2xl border border-white/10 bg-[#132c4f] p-8 text-center text-slate-400">{t('debts.noDebts')}</div>
         )}
       </div>
 
       {payDebt && (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 px-4" onClick={() => setPayDebt(null)}>
-          <form onSubmit={handlePay} onClick={(e) => e.stopPropagation()} className="bg-[#0e2140] rounded-xl shadow-lg max-w-sm w-full p-6 space-y-4">
+          <form onSubmit={handlePay} onClick={(e) => e.stopPropagation()} className="bg-[#132c4f] rounded-xl shadow-lg max-w-sm w-full p-6 space-y-4">
             <h2 className="text-xl font-bold text-white">
               {language === 'es' ? `Registrar pago — ${payDebt.name}` : `Record payment — ${payDebt.name}`}
             </h2>

@@ -420,7 +420,7 @@ export default function Subscriptions() {
       </div>
 
       {/* HÉROE: mensual · anual (tu parte en compartidas) */}
-      <div className="rounded-2xl border border-cyan-300/30 bg-gradient-to-br from-[#0e2140] to-[#081426] p-6 mb-6">
+      <div className="rounded-2xl border border-cyan-300/30 bg-gradient-to-br from-[#132c4f] to-[#081426] p-6 mb-6">
         <p className="text-xs uppercase tracking-widest text-slate-400">
           {es ? 'Tus suscripciones te cuestan (tu parte)' : 'Your subscriptions cost you (your share)'}
         </p>
@@ -441,7 +441,7 @@ export default function Subscriptions() {
 
       {/* PRÓXIMOS COBROS: esta semana */}
       {upcoming.length > 0 && (
-        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5 mb-6">
+        <div className="rounded-2xl border border-white/10 bg-[#132c4f] p-5 mb-6">
           <h2 className="text-lg font-bold text-white mb-3">
             {es ? '⏰ Cobros esta semana' : '⏰ Charges this week'}
           </h2>
@@ -450,7 +450,7 @@ export default function Subscriptions() {
               const d = daysUntil(sub.next_billing_date)
               const card = cardName(sub.card_id)
               return (
-                <div key={sub.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#0a1a33] px-4 py-3">
+                <div key={sub.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#0d2242] px-4 py-3">
                   <div>
                     <p className="font-semibold text-white">{sub.name}</p>
                     <p className="text-xs text-slate-400">
@@ -477,7 +477,7 @@ export default function Subscriptions() {
 
       {/* SUGERENCIAS DE AHORRO */}
       {topSuggestions.length > 0 && (
-        <div className="rounded-2xl border border-green-400/30 bg-[#0e2140] p-5 mb-6">
+        <div className="rounded-2xl border border-green-400/30 bg-[#132c4f] p-5 mb-6">
           <h2 className="text-lg font-bold text-white mb-1">
             {es ? '💡 Sugerencias de ahorro' : '💡 Savings suggestions'}
           </h2>
@@ -488,7 +488,7 @@ export default function Subscriptions() {
           </p>
           <div className="space-y-2">
             {topSuggestions.map((s, i) => (
-              <div key={`${s.subId}-${s.kind}-${i}`} className="rounded-xl bg-[#0a1a33] px-4 py-3">
+              <div key={`${s.subId}-${s.kind}-${i}`} className="rounded-xl bg-[#0d2242] px-4 py-3">
                 <p className="text-sm text-slate-200">
                   <span className="font-semibold text-white">{s.subName}: </span>
                   {es ? s.textEs : s.textEn}
@@ -506,7 +506,7 @@ export default function Subscriptions() {
 
       {/* PREGUNTA DE USO: streaming — no inferir, preguntar */}
       {active.filter((s) => ['streaming', 'entertainment'].includes(s.category)).length > 0 && (
-        <div className="rounded-2xl border border-white/10 bg-[#0e2140] p-5 mb-6">
+        <div className="rounded-2xl border border-white/10 bg-[#132c4f] p-5 mb-6">
           <h2 className="text-lg font-bold text-white mb-1">
             {es ? '🎬 Antes de sugerirte: ¿qué ves?' : '🎬 Before we suggest: what do you watch?'}
           </h2>
@@ -526,7 +526,7 @@ export default function Subscriptions() {
                 { key: 'everything', es: 'De todo', en: 'A bit of everything' },
               ]
               return (
-                <div key={sub.id} className="rounded-xl bg-[#0a1a33] px-4 py-3">
+                <div key={sub.id} className="rounded-xl bg-[#0d2242] px-4 py-3">
                   <p className="text-sm font-semibold text-white mb-2">
                     {sub.name} <span className="font-normal text-slate-400">· {money(myMonthly(sub))}{es ? '/mes' : '/mo'}</span>
                   </p>
@@ -574,7 +574,7 @@ export default function Subscriptions() {
       )}
 
       {showForm && (
-        <div className="bg-[#0e2140] rounded-lg shadow p-6 mb-8">
+        <div className="bg-[#132c4f] rounded-lg shadow p-6 mb-8">
           <h2 className="text-2xl font-bold mb-4 text-white">
             {editingId
               ? es ? 'Editar Suscripción' : 'Edit Subscription'
@@ -660,7 +660,7 @@ export default function Subscriptions() {
 
       {/* LISTA COMPACTA */}
       {subscriptions.length === 0 ? (
-        <div className="bg-[#0e2140] rounded-lg shadow p-6 text-center text-slate-400">
+        <div className="bg-[#132c4f] rounded-lg shadow p-6 text-center text-slate-400">
           {es ? 'Sin suscripciones todavía' : 'No subscriptions yet'}
         </div>
       ) : (
@@ -670,7 +670,7 @@ export default function Subscriptions() {
             const card = cardName(sub.card_id)
             const subSuggestions = suggestions.filter((s) => s.subId === sub.id)
             return (
-              <div key={sub.id} className="rounded-2xl border border-white/10 bg-[#0e2140] px-4 py-3">
+              <div key={sub.id} className="rounded-2xl border border-white/10 bg-[#132c4f] px-4 py-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-semibold text-white">

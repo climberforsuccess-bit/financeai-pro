@@ -39,7 +39,7 @@ export default function ResetPassword() {
 
   return (
     <div className="min-h-screen bg-[#081426] flex items-center justify-center p-4">
-      <div className="bg-[#0e2140] border border-white/10 rounded-2xl shadow-2xl p-8 w-full max-w-md">
+      <div className="bg-[#132c4f] border border-white/10 rounded-2xl shadow-2xl p-8 w-full max-w-md">
         <h1 className="text-3xl font-bold text-center text-white mb-8">FinanceAI Pro</h1>
         <h2 className="text-xl font-semibold text-white mb-4">Nueva contraseña</h2>
 

@@ -296,7 +296,7 @@ export default function Reports() {
         w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8">
           <title>Reporte FinanceAI Pro ${periodLabel}</title>
           <style>
-            body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:40px;color:#0a1a33}
+            body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;margin:40px;color:#0d2242}
             header{background:#081426;color:#fff;padding:24px;border-radius:12px}
             header h1{margin:0;font-size:24px} header p{margin:4px 0 0;color:#67e8f9;letter-spacing:2px;font-size:11px;text-transform:uppercase}
             .kpis{display:flex;gap:16px;margin:24px 0}
@@ -343,7 +343,7 @@ export default function Reports() {
     )
   }
 
-  const cardCls = 'bg-[#0e2140] border border-white/10 rounded-2xl p-5 sm:p-6'
+  const cardCls = 'bg-[#132c4f] border border-white/10 rounded-2xl p-5 sm:p-6'
 
   return (
     <div className="p-4 sm:p-8 max-w-6xl mx-auto">
@@ -360,7 +360,7 @@ export default function Reports() {
       )}
 
       {/* 1. RESUMEN DEL MES EN LENGUAJE LLANO */}
-      <div className="rounded-2xl p-5 sm:p-8 mb-6 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-cyan-300/30">
+      <div className="rounded-2xl p-5 sm:p-8 mb-6 bg-gradient-to-br from-[#132c4f] to-[#081426] border border-cyan-300/30">
         <p className="text-slate-300 text-sm mb-2">{es ? 'Tu mes hasta hoy' : 'Your month so far'}</p>
         {monthTx.length === 0 ? (
           <p className="text-slate-200">
@@ -485,7 +485,7 @@ export default function Reports() {
             <XAxis dataKey="month" stroke="#94A3B8" />
             <YAxis stroke="#94A3B8" tickFormatter={(v: number) => `$${Number(v).toLocaleString('en-US')}`} width={80} />
             <Tooltip
-              contentStyle={{ backgroundColor: '#0e2140', border: '1px solid #334155' }}
+              contentStyle={{ backgroundColor: '#132c4f', border: '1px solid #334155' }}
               formatter={(value: any) => money(Number(value ?? 0))}
             />
             <Area type="monotone" dataKey="value" name={es ? 'Patrimonio' : 'Net worth'} stroke="#22d3ee" fillOpacity={1} fill="url(#colorValue)" dot={{ r: 4 }} />
@@ -526,7 +526,7 @@ export default function Reports() {
               <XAxis dataKey="name" stroke="#94A3B8" />
               <YAxis stroke="#94A3B8" />
               <Tooltip
-                contentStyle={{ backgroundColor: '#0e2140', border: '1px solid #334155' }}
+                contentStyle={{ backgroundColor: '#132c4f', border: '1px solid #334155' }}
                 formatter={(value: any) => money(Number(value ?? 0))}
               />
               <Legend />

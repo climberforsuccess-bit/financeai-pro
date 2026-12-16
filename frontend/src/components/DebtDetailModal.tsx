@@ -205,7 +205,7 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 pointer-events-auto">
       <div 
         ref={modalRef}
-        className="bg-[#0e2140] rounded-lg p-8 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto shadow-xl"
+        className="bg-[#132c4f] rounded-lg p-8 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto shadow-xl"
         style={{
           transform: position.x !== 0 || position.y !== 0 ? `translate(${position.x}px, ${position.y}px)` : 'none',
           cursor: isDragging ? 'grabbing' : 'auto',
@@ -239,11 +239,11 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
 
         {/* Tipo y Estado */}
         <div className="grid grid-cols-2 gap-4 mb-6">
-          <div className="bg-[#0a1a33] rounded-lg p-4">
+          <div className="bg-[#0d2242] rounded-lg p-4">
             <p className="text-sm text-slate-300 mb-1">{t('debts.type')}</p>
             <p className="text-lg font-semibold text-white">{getDebtTypeLabel(debt.debt_type)}</p>
           </div>
-          <div className="bg-[#0a1a33] rounded-lg p-4">
+          <div className="bg-[#0d2242] rounded-lg p-4">
             <p className="text-sm text-slate-300 mb-1">{t('debts.status')}</p>
             <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
               debt.status === 'active' 
@@ -295,7 +295,7 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
         </div>
 
         {/* Historial de Pagos */}
-        <div className="mb-6 bg-[#0a1a33] rounded-lg p-4">
+        <div className="mb-6 bg-[#0d2242] rounded-lg p-4">
           <h4 className="font-semibold text-white mb-4 flex items-center gap-2">
             📋 Historial de Pagos
             {loadingPayments && <span className="text-xs text-slate-400">(cargando...)</span>}
@@ -304,7 +304,7 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
           {payments.length > 0 ? (
             <div className="space-y-2 max-h-48 overflow-y-auto">
               {payments.map((payment) => (
-                <div key={payment.id} className="bg-[#0e2140] rounded p-3 border-l-4 border-green-500 flex justify-between items-center">
+                <div key={payment.id} className="bg-[#132c4f] rounded p-3 border-l-4 border-green-500 flex justify-between items-center">
                   <div>
                     <p className="font-semibold text-green-700">${payment.amount.toFixed(2)}</p>
                     <p className="text-xs text-slate-300">{formatDate(payment.created_at)}</p>

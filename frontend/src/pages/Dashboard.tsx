@@ -178,7 +178,7 @@ export default function Dashboard() {
       )}
 
       {/* 1. HÉROE */}
-      <div className="rounded-2xl p-6 sm:p-8 mb-6 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-cyan-300/30">
+      <div className="rounded-2xl p-6 sm:p-8 mb-6 bg-gradient-to-br from-[#132c4f] to-[#081426] border border-cyan-300/30">
         {items.length === 0 ? (
           <>
             <p className="text-3xl sm:text-4xl font-bold text-green-400">{es ? '🎉 Sin deudas registradas' : '🎉 No debts on record'}</p>
@@ -236,7 +236,7 @@ export default function Dashboard() {
 
       {/* 2. PRÓXIMO PASO + 3. SEMÁFORO */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-        <div className="bg-[#0e2140] rounded-xl shadow p-6">
+        <div className="bg-[#132c4f] rounded-xl shadow p-6">
           <h2 className="text-lg font-bold text-white mb-2">{es ? 'Tu próximo paso' : 'Your next step'}</h2>
           {top ? (
             <>
@@ -253,7 +253,7 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div className="bg-[#0e2140] rounded-xl shadow p-6">
+        <div className="bg-[#132c4f] rounded-xl shadow p-6">
           <h2 className="text-lg font-bold text-white mb-2 flex items-center gap-2">
             <span className={`inline-block w-3.5 h-3.5 rounded-full ${lightCls}`} />
             {es ? 'Semáforo del mes' : 'Month traffic light'}
@@ -270,7 +270,7 @@ export default function Dashboard() {
             </p>
           )}
           {items.length > 0 && (
-            <div className="mt-4 rounded-lg bg-[#0a1a33] border border-orange-300/25 px-3 py-2.5">
+            <div className="mt-4 rounded-lg bg-[#0d2242] border border-orange-300/25 px-3 py-2.5">
               <p className="text-sm text-slate-200">
                 {es ? <>Tu pago mínimo mensual total{missingMinimums.length > 0 ? ' (al menos)' : ''}: <b className="text-orange-300">{money(minimums)}/mes</b></>
                     : <>Your total monthly minimum payment{missingMinimums.length > 0 ? ' (at least)' : ''}: <b className="text-orange-300">{money(minimums)}/mo</b></>}
@@ -296,7 +296,7 @@ export default function Dashboard() {
 
       {/* 4. VENCIMIENTOS DE LA SEMANA */}
       {dues.length > 0 && (
-        <div className="bg-[#0e2140] rounded-xl shadow p-6 mb-6">
+        <div className="bg-[#132c4f] rounded-xl shadow p-6 mb-6">
           <h2 className="text-lg font-bold text-white mb-3">{es ? 'Vence esta semana' : 'Due this week'}</h2>
           <ul className="space-y-2">
             {dues.map(({ card, due }: any) => (
@@ -314,7 +314,7 @@ export default function Dashboard() {
 
       {/* RECORDATORIO DE APORTE A METAS */}
       {dueReminders.length > 0 && (
-        <div className="bg-[#0e2140] border border-green-400/40 rounded-xl shadow p-6 mb-6">
+        <div className="bg-[#132c4f] border border-green-400/40 rounded-xl shadow p-6 mb-6">
           <h2 className="text-lg font-bold text-white mb-3">🔔 {es ? 'Tu recordatorio de aporte' : 'Your contribution reminder'}</h2>
           <ul className="space-y-2">
             {dueReminders.map(({ goal, reminder }: any) => (
@@ -330,7 +330,7 @@ export default function Dashboard() {
       )}
 
       {/* 5. ÚLTIMAS 5 TRANSACCIONES */}
-      <div className="bg-[#0e2140] rounded-xl shadow p-6">
+      <div className="bg-[#132c4f] rounded-xl shadow p-6">
         <div className="flex justify-between items-center mb-3">
           <h2 className="text-lg font-bold text-white">{t('dashboard.recentTransactions')}</h2>
           <Link to="/transactions" className="text-cyan-300 text-sm font-medium">{es ? 'Ver todas' : 'See all'} →</Link>

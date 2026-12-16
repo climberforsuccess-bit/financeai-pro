@@ -35,7 +35,7 @@ export default function LegalAcceptance() {
 
   return (
     <div className="min-h-screen bg-[#081426] flex items-center justify-center p-4">
-      <div className="bg-[#0e2140] border border-white/10 rounded-2xl shadow-2xl p-8 w-full max-w-md">
+      <div className="bg-[#132c4f] border border-white/10 rounded-2xl shadow-2xl p-8 w-full max-w-md">
         <h1 className="text-2xl font-bold text-white mb-3">
           {es ? 'Un paso antes de entrar' : 'One step before you enter'}
         </h1>

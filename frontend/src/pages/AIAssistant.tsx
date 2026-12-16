@@ -61,7 +61,7 @@ export default function AIAssistant() {
       </h1>
       <p className="text-slate-300 mb-8">{t('ai.subtitle')}</p>
 
-      <div className="bg-[#0e2140] rounded-lg shadow p-6">
+      <div className="bg-[#132c4f] rounded-lg shadow p-6">
         <button
           onClick={handleGenerate}
           disabled={loading}
@@ -131,7 +131,7 @@ export default function AIAssistant() {
         )}
       </div>
 
-      <div className="bg-[#0e2140] rounded-lg shadow p-6 mt-6">
+      <div className="bg-[#132c4f] rounded-lg shadow p-6 mt-6">
         <h2 className="text-xl font-bold text-white mb-1">
           {language === 'es' ? 'Chat IA' : 'AI Chat'}
           <span className="ml-2 align-middle text-xs font-semibold bg-amber-400/20 text-amber-300 border border-amber-400/40 rounded-full px-2 py-0.5">PRO</span>

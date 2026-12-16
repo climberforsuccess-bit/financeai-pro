@@ -140,7 +140,7 @@ export default function ReceiptScanner() {
 
       {open && (
         <div className="fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-[#0e2140] w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-6">
+          <div className="bg-[#132c4f] w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-white">{es ? 'Escanear recibo' : 'Scan receipt'}</h2>
               <button onClick={() => setOpen(false)} className="p-2 hover:bg-[#081426] rounded text-white" aria-label={es ? 'Cerrar' : 'Close'}>
@@ -174,7 +174,7 @@ export default function ReceiptScanner() {
             ) : !scanned ? (
               <div className="space-y-4">
                 {preview && <img src={preview} alt="" className="w-full max-h-64 object-contain rounded-lg border border-white/10" />}
-                <label className="block w-full text-center bg-[#081426] border border-dashed border-cyan-300/50 text-cyan-200 rounded-lg px-4 py-4 cursor-pointer hover:bg-[#0a1a33]">
+                <label className="block w-full text-center bg-[#081426] border border-dashed border-cyan-300/50 text-cyan-200 rounded-lg px-4 py-4 cursor-pointer hover:bg-[#0d2242]">
                   {preview
                     ? (es ? 'Tomar otra foto' : 'Take another photo')
                     : (es ? 'Tomar foto del recibo' : 'Take a photo of the receipt')}

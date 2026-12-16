@@ -75,7 +75,7 @@ export default function CardModal({ onClose, onSave, isLoading, initialData, ava
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-[#0e2140] rounded-lg shadow-lg max-w-md w-full mx-4 p-6">
+      <div className="bg-[#132c4f] rounded-lg shadow-lg max-w-md w-full mx-4 p-6">
         <h2 className="text-xl font-bold mb-4">
           {initialData ? 'Edit Card' : 'Add Card'}
         </h2>

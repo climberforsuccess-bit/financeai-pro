@@ -211,7 +211,7 @@ export default function Onboarding({ onDone, onSkip }: {
   )
 
   return (
-    <section className="rounded-2xl p-6 sm:p-8 mb-6 bg-gradient-to-br from-[#0e2140] to-[#081426] border border-cyan-300/30"
+    <section className="rounded-2xl p-6 sm:p-8 mb-6 bg-gradient-to-br from-[#132c4f] to-[#081426] border border-cyan-300/30"
       aria-label={es ? 'Primeros pasos' : 'Getting started'}>
       {/* Progreso 1-2-3 */}
       <div className="flex items-center gap-2 mb-5" aria-label={`${es ? 'Paso' : 'Step'} ${step} ${es ? 'de' : 'of'} 3`}>
@@ -235,7 +235,7 @@ export default function Onboarding({ onDone, onSkip }: {
           </p>
 
           {/* Idioma y zona detectados: confirmar en un toque, sin bloquear */}
-          <div className="rounded-xl bg-[#0a1a33] border border-slate-700 px-4 py-3 mb-5 space-y-3">
+          <div className="rounded-xl bg-[#0d2242] border border-slate-700 px-4 py-3 mb-5 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm text-slate-300">{es ? 'Idioma:' : 'Language:'}</span>
               {(['es', 'en'] as const).map(l => (
