@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import Logo from '../components/Logo'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuthStore } from '../stores/authStore'
@@ -194,7 +195,7 @@ export default function Login() {
           </div>
         </div>
 
-        <h1 className="text-3xl font-bold text-center text-white mb-8">FinanceAI Pro</h1>
+        <div className="flex flex-col items-center gap-3 mb-8"><Logo size={72} /><h1 className="text-3xl font-bold text-center text-white">FinanceAI <span className="text-cyan-300">Pro</span></h1></div>
 
         {/* Tabs */}
         <div className="flex gap-2 mb-6 border-b border-white/10">

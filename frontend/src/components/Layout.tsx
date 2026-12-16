@@ -1,3 +1,4 @@
+import Logo from './Logo'
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore, LAST_ACTIVITY_KEY, markActivity, isIdleExpired } from '../stores/authStore'
@@ -120,7 +121,7 @@ export default function Layout({ children }: LayoutProps) {
       } ${sidebarOpen ? 'lg:w-64' : 'lg:w-20'} bg-[#081426] text-white flex flex-col`}>
         {/* Logo */}
         <div className="p-6 border-b border-white/10 flex items-center justify-between">
-          {(sidebarOpen || mobileOpen) && (<div><h1 className="text-xl font-bold leading-none">FinanceAI <span className="text-cyan-300">Pro</span></h1><p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-cyan-300/80">By Climberforsuccess</p></div>)}
+          {(sidebarOpen || mobileOpen) && (<div className="flex items-center gap-3"><Logo size={42} /><div><h1 className="text-xl font-bold leading-none">FinanceAI <span className="text-cyan-300">Pro</span></h1><p className="mt-1 text-[10px] uppercase tracking-[0.2em] text-cyan-300/80">By Climberforsuccess</p></div></div>)}
           <button
             onClick={() => { if (window.innerWidth < 1024) setMobileOpen(false); else setSidebarOpen(!sidebarOpen) }}
             className="p-2 hover:bg-[#132c4f] rounded transition"

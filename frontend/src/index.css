@@ -63,3 +63,8 @@ button:hover { filter: brightness(1.08); }
 button:active { transform: scale(0.98); }
 ::selection { background: rgba(34,211,238,0.35); }
 h1, h2 { letter-spacing: -0.01em; }
+
+/* Profundidad: sombra suave bajo tarjetas */
+div[class*="rounded-2xl"], div[class*="rounded-xl"] {
+  box-shadow: 0 10px 28px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.05);
+}
