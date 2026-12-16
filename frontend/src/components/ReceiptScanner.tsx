@@ -12,7 +12,7 @@ const CATEGORIES = ['food', 'transport', 'utilities', 'entertainment', 'health',
 
 // El iPhone entrega HEIC o fotos enormes y el backend solo acepta
 // jpeg/png/webp de tamaño moderado: siempre se decodifica, se reduce a
-// máx 1600px en el lado mayor y se exporta JPEG antes de enviar.
+// máx 2200px en el lado mayor y se exporta JPEG antes de enviar.
 async function fileToJpegDataUrl(file: File): Promise<string> {
   let source: ImageBitmap | HTMLImageElement
   let width: number
@@ -43,7 +43,7 @@ async function fileToJpegDataUrl(file: File): Promise<string> {
     }
   }
   if (!width || !height) throw new Error('decode')
-  const scale = Math.min(1, 1600 / Math.max(width, height))
+  const scale = Math.min(1, 2200 / Math.max(width, height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(width * scale))
   canvas.height = Math.max(1, Math.round(height * scale))
@@ -51,7 +51,7 @@ async function fileToJpegDataUrl(file: File): Promise<string> {
   if (!ctx) throw new Error('canvas')
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
   if ('close' in source) source.close()
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85))
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
   if (!blob) throw new Error('encode')
   return await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
