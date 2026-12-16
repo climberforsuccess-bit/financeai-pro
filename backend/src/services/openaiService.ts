@@ -93,11 +93,51 @@ export interface ReceiptData {
   is_receipt: boolean
 }
 
+// Guardarraíl de fecha: el modelo a veces lee mal el año (recibo
+// 05-Dec-2026 devuelto como 2025-12-05) y la transacción queda un año
+// atrás. Solo se corrige el AÑO, nunca día/mes: si la fecha está fuera de
+// [hoy-370 días, hoy], se prueba el mismo mes/día en años cercanos y se
+// acepta solo si queda dentro de esa ventana y no futura. Si ninguna
+// opción encaja, se deja la fecha tal cual y el usuario la confirma en el
+// formulario editable. Ejemplos (hoy 2026-12-16): 2025-12-05 → 2026-12-05;
+// 2027-01-10 (futura) → 2026-01-10, porque cae dentro de los 370 días.
+export function correctReceiptYear(dateStr: string, todayStr?: string): string {
+  const today = todayStr
+    || new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())
+  const parse = (s: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
+    if (!m) return null
+    const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+    const t = Date.UTC(y, mo - 1, d)
+    const dt = new Date(t)
+    // Rechaza fechas imposibles (p. ej. 2026-02-30 se desborda a marzo).
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null
+    return { y, mo, d, t }
+  }
+  const parsed = parse(dateStr)
+  const todayParsed = parse(today)
+  if (!parsed || !todayParsed) return dateStr
+  const DAY = 86_400_000
+  const diffDays = Math.round((parsed.t - todayParsed.t) / DAY)
+  if (diffDays <= 0 && diffDays >= -370) return dateStr
+  let best: { str: string; diff: number } | null = null
+  for (const y of [todayParsed.y - 1, todayParsed.y, todayParsed.y + 1]) {
+    const cand = parse(`${y}-${String(parsed.mo).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`)
+    if (!cand) continue
+    const diff = Math.round((cand.t - todayParsed.t) / DAY)
+    if (diff <= 0 && diff >= -370 && (!best || Math.abs(diff) < Math.abs(best.diff))) {
+      best = { str: `${y}-${String(parsed.mo).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`, diff }
+    }
+  }
+  return best ? best.str : dateStr
+}
+
 export async function scanReceiptImage(
   imageBase64: string,
   mimeType: string
 ): Promise<ReceiptData> {
   const openai = getOpenAI()
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())
   const response = await openai.chat.completions.create({
     model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
     temperature: 0,
@@ -108,10 +148,10 @@ export async function scanReceiptImage(
         content: [
           {
             type: 'text',
-            text: `Analiza esta imagen. Si es un recibo/factura de compra, extrae los datos visibles. Reglas duras:
+            text: `Analiza esta imagen. Si es un recibo/factura de compra, extrae los datos visibles. La fecha actual es ${today}. Reglas duras:
 - amount: el TOTAL pagado, solo si se lee con claridad. Si hay duda, borroso o no aparece: null. NUNCA estimes ni inventes un monto.
 - merchant: nombre del comercio visible o null.
-- date: fecha del recibo en YYYY-MM-DD o null si no se lee.
+- date: fecha del recibo en YYYY-MM-DD o null si no se lee. Los recibos que se escanean suelen ser recientes: si el año impreso es ambiguo o se lee mal, usa el año actual, o el anterior solo si la fecha resultante no queda en el futuro. Nunca devuelvas una fecha futura.
 - category: una de food, transport, utilities, entertainment, health, shopping, education, subscriptions, other.
 - description: resumen breve de la compra o null.
 - is_receipt: false si la imagen no es un recibo/factura.
@@ -133,7 +173,9 @@ Devuelve SOLO JSON válido, sin markdown:
   const raw = JSON.parse(match[0])
   const categories = ['food','transport','utilities','entertainment','health','shopping','education','subscriptions','other']
   const amount = typeof raw.amount === 'number' && raw.amount > 0 ? raw.amount : null
-  const date = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null
+  const date = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date)
+    ? correctReceiptYear(raw.date, today)
+    : null
   return {
     merchant: typeof raw.merchant === 'string' && raw.merchant.trim() ? raw.merchant.trim() : null,
     amount,
