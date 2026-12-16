@@ -84,9 +84,10 @@ export default function ReceiptScanner({ inDock = false }: { inDock?: boolean })
     card_id: '',
   })
   const [scanned, setScanned] = useState(false)
+  const [dupWarning, setDupWarning] = useState<{ name: string; amount: number; date: string } | null>(null)
 
   const reset = () => {
-    setPreview(null); setImageData(null); setError(null); setLimitReached(false); setDone(false); setScanned(false)
+    setPreview(null); setImageData(null); setError(null); setLimitReached(false); setDone(false); setScanned(false); setDupWarning(null)
     setForm({ merchant: '', description: '', amount: '', date: dateKeyInTimezone(), category: 'other', payment_method: 'credit_card', card_id: '' })
   }
 
@@ -152,7 +153,33 @@ export default function ReceiptScanner({ inDock = false }: { inDock?: boolean })
     }
   }
 
-  const save = async () => {
+  // Posible duplicada: mismo monto exacto y (mismo comercio normalizado o
+  // misma descripción) con fecha dentro de ±3 días. Solo avisa, no bloquea:
+  // puede ser una compra repetida real. Si la consulta falla, se guarda sin
+  // aviso; un error de red no debe impedir registrar el gasto.
+  const findDuplicate = async (amount: number) => {
+    const norm = (x: string) => String(x || '')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]/g, '')
+    const merchant = norm(form.merchant)
+    const description = norm(form.description)
+    if (!merchant && !description) return null
+    const dayMs = (d: string) => new Date(`${String(d || '').slice(0, 10)}T00:00:00`).getTime()
+    const formDay = dayMs(form.date)
+    const r = await apiClient.get('/api/transactions')
+    const txs: any[] = r.data.data || r.data || []
+    return txs.find((tx) => {
+      if (Math.abs(Number(tx.amount) - amount) > 0.001) return false
+      const txMerchant = norm(tx.merchant)
+      const txDescription = norm(tx.description)
+      const nameMatch = (!!merchant && (txMerchant === merchant || txDescription === merchant))
+        || (!!description && (txDescription === description || txMerchant === description))
+      if (!nameMatch) return false
+      return Math.abs(dayMs(tx.date) - formDay) / 86400000 <= 3
+    }) || null
+  }
+
+  const save = async (force = false) => {
     const amount = parseFloat(form.amount)
     if (!amount || amount <= 0) {
       setError(es ? 'Escribe el monto del recibo.' : 'Enter the receipt amount.')
@@ -164,6 +191,18 @@ export default function ReceiptScanner({ inDock = false }: { inDock?: boolean })
     }
     setSaving(true); setError(null)
     try {
+      if (!force) {
+        const dup = await findDuplicate(amount).catch(() => null)
+        if (dup) {
+          setDupWarning({
+            name: dup.merchant || dup.description || form.merchant,
+            amount: Number(dup.amount),
+            date: String(dup.date || '').slice(0, 10),
+          })
+          return
+        }
+      }
+      setDupWarning(null)
       await apiClient.post('/api/transactions', {
         description: form.description || form.merchant || (es ? 'Recibo escaneado' : 'Scanned receipt'),
         merchant: form.merchant || null,
@@ -309,13 +348,40 @@ export default function ReceiptScanner({ inDock = false }: { inDock?: boolean })
                     </select>
                   </div>
                 )}
-                <button
-                  onClick={save}
-                  disabled={saving}
-                  className="w-full bg-green-600 hover:bg-green-500 disabled:opacity-40 text-white font-bold py-3 rounded-lg transition"
-                >
-                  {saving ? (es ? 'Guardando…' : 'Saving…') : (es ? 'Guardar transacción' : 'Save transaction')}
-                </button>
+                {dupWarning && (
+                  <div className="rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 px-4 py-3 text-sm">
+                    <p>
+                      {es
+                        ? `Parece que ya registraste este recibo: ${dupWarning.name} $${dupWarning.amount.toFixed(2)} el ${new Date(`${dupWarning.date}T00:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })}. ¿Guardarlo otra vez?`
+                        : `It looks like you already recorded this receipt: ${dupWarning.name} $${dupWarning.amount.toFixed(2)} on ${new Date(`${dupWarning.date}T00:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}. Save it again?`}
+                    </p>
+                    <div className="flex gap-2 mt-3">
+                      <button
+                        onClick={() => save(true)}
+                        disabled={saving}
+                        className="flex-1 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-[#081426] font-bold py-2 rounded-lg transition"
+                      >
+                        {es ? 'Guardar de todas formas' : 'Save anyway'}
+                      </button>
+                      <button
+                        onClick={() => setDupWarning(null)}
+                        disabled={saving}
+                        className="flex-1 bg-[#081426] border border-white/20 hover:bg-[#0d2242] disabled:opacity-40 text-white font-bold py-2 rounded-lg transition"
+                      >
+                        {es ? 'Cancelar' : 'Cancel'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {!dupWarning && (
+                  <button
+                    onClick={() => save()}
+                    disabled={saving}
+                    className="w-full bg-green-600 hover:bg-green-500 disabled:opacity-40 text-white font-bold py-3 rounded-lg transition"
+                  >
+                    {saving ? (es ? 'Guardando…' : 'Saving…') : (es ? 'Guardar transacción' : 'Save transaction')}
+                  </button>
+                )}
               </div>
             )}
           </div>
