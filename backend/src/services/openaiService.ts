@@ -149,7 +149,7 @@ export async function scanReceiptImage(
           {
             type: 'text',
             text: `Analiza esta imagen. Si es un recibo/factura de compra, extrae los datos visibles. La fecha actual es ${today}. Reglas duras:
-- amount: el TOTAL pagado, solo si se lee con claridad. Si hay duda, borroso o no aparece: null. NUNCA estimes ni inventes un monto.
+- amount: el TOTAL final pagado. Búscalo en las líneas TOTAL, AMOUNT, BALANCE DUE, AMOUNT DUE, VISA, MASTERCARD, AMEX o el método de pago: ese total ya incluye impuesto y propina. NO uses el subtotal (SUBTOTAL) ni el impuesto (TAX) por separado. Si varias líneas coinciden en el mismo total (ej. TOTAL: 3.19, VISA: 3.19, AMOUNT: 3.19), ese es el monto, devuélvelo. Solo devuelve null si ningún total es legible en la imagen. NUNCA estimes ni inventes un monto que no esté impreso.
 - merchant: nombre del comercio visible o null.
 - date: fecha del recibo en YYYY-MM-DD o null si no se lee. Los recibos que se escanean suelen ser recientes: si el año impreso es ambiguo o se lee mal, usa el año actual, o el anterior solo si la fecha resultante no queda en el futuro. Nunca devuelvas una fecha futura.
 - category: una de food, transport, utilities, entertainment, health, shopping, education, subscriptions, other.
@@ -160,7 +160,9 @@ Devuelve SOLO JSON válido, sin markdown:
           },
           {
             type: 'image_url',
-            image_url: { url: `data:${mimeType};base64,${imageBase64}` },
+            // detail 'high': sin esto OpenAI reduce la imagen (low/auto) y el
+            // texto pequeño del recibo se pierde (caso Lowe's $3.19 → null).
+            image_url: { url: `data:${mimeType};base64,${imageBase64}`, detail: 'high' },
           },
         ],
       },
