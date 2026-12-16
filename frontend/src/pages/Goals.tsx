@@ -217,7 +217,7 @@ export default function Goals() {
       return (
         <p className={p.onTrack === false ? 'text-amber-300' : 'text-green-300'}>
           {es ? 'A este paso llegas en' : 'At this pace you reach it in'}{' '}
-          <b className="capitalize">{monthLabel(p.projected)}</b>
+          <b className="inline-block first-letter:uppercase">{monthLabel(p.projected)}</b>
           {p.deadline && <> ({es ? 'tu fecha' : 'your date'}: {p.deadline.toLocaleDateString(es ? 'es-US' : 'en-US')})</>}
           {p.extraNeeded !== null && p.extraNeeded > 0.5 && (
             <>. {es ? 'Para llegar en tu fecha necesitas' : 'To hit your date you need'}{' '}
@@ -497,10 +497,10 @@ export default function Goals() {
                 <>
                   <p className="text-slate-200 text-sm">
                     {es
-                      ? <>Según tu decisión: cuando muera tu deuda #1, <b>{attack.name}</b>, su mínimo de <b>{money(attack.minimum)}/{es ? 'mes' : 'mo'}</b> va a <b>{hero.name}</b> y la adelanta a <b className="capitalize">{monthLabel(debtBoost.dateWith)}</b>
+                      ? <>Según tu decisión: cuando muera tu deuda #1, <b>{attack.name}</b>, su mínimo de <b>{money(attack.minimum)}/{es ? 'mes' : 'mo'}</b> va a <b>{hero.name}</b> y la adelanta a <b className="inline-block first-letter:uppercase">{monthLabel(debtBoost.dateWith)}</b>
                         {debtBoost.monthsSaved !== null && debtBoost.monthsSaved > 0.5
                           ? <> — {debtBoost.monthsSaved.toFixed(1)} meses antes que a tu ritmo actual</> : null}.</>
-                      : <>Per your decision: when your #1 debt, <b>{attack.name}</b>, dies, its <b>{money(attack.minimum)}/mo</b> minimum goes to <b>{hero.name}</b> and moves it up to <b className="capitalize">{monthLabel(debtBoost.dateWith)}</b>
+                      : <>Per your decision: when your #1 debt, <b>{attack.name}</b>, dies, its <b>{money(attack.minimum)}/mo</b> minimum goes to <b>{hero.name}</b> and moves it up to <b className="inline-block first-letter:uppercase">{monthLabel(debtBoost.dateWith)}</b>
                         {debtBoost.monthsSaved !== null && debtBoost.monthsSaved > 0.5
                           ? <> — {debtBoost.monthsSaved.toFixed(1)} months sooner than your current pace</> : null}.</>}
                   </p>

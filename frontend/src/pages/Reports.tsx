@@ -344,7 +344,7 @@ export default function Reports() {
       <h1 className="text-3xl sm:text-4xl font-bold text-white mb-1">
         {es ? '📊 Reportes' : '📊 Reports'}
       </h1>
-      <p className="text-slate-400 mb-6 capitalize">{monthName}</p>
+      <p className="text-slate-400 mb-6 first-letter:uppercase">{monthName}</p>
 
       {error && (
         <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center gap-3">
@@ -396,7 +396,7 @@ export default function Reports() {
             </>
           ) : freeDate ? (
             <>
-              <p className="text-3xl font-black text-white capitalize">
+              <p className="text-3xl font-black text-white first-letter:uppercase">
                 {freeDate.toLocaleDateString(es ? 'es-US' : 'en-US', { month: 'long', year: 'numeric' })}
               </p>
               <p className="text-slate-300 text-sm mt-1">

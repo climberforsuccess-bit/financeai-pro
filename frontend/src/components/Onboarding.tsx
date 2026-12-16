@@ -329,7 +329,7 @@ export default function Onboarding({ onDone, onSkip }: {
           {freeDate ? (
             <>
               <p className="text-slate-300 mt-4 text-sm">{es ? 'Tu fecha libre de deuda, pagando tus mínimos' : 'Your debt-free date, paying your minimums'}</p>
-              <p className="text-4xl sm:text-5xl font-bold text-cyan-300 capitalize">
+              <p className="text-4xl sm:text-5xl font-bold text-cyan-300 first-letter:uppercase">
                 {freeDate.toLocaleDateString(es ? 'es-US' : 'en-US', { month: 'long', year: 'numeric' })}
               </p>
               <p className="text-slate-300 mt-2">

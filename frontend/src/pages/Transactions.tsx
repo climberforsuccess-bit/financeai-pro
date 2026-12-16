@@ -336,7 +336,7 @@ export default function Transactions() {
 
       {/* 1. HÉROE DEL MES */}
       <div className="rounded-2xl p-6 sm:p-8 mb-6 bg-gradient-to-br from-[#132c4f] to-[#081426] border border-cyan-300/30">
-        <p className="text-slate-300 text-sm capitalize">
+        <p className="text-slate-300 text-sm first-letter:uppercase">
           {es ? `Gasto de ${hero.monthName} (día 1 a hoy, ${hero.today})` : `Spending in ${hero.monthName} (day 1 to today, ${hero.today})`}
         </p>
         <p className="text-4xl sm:text-5xl font-bold text-white mt-1">{money(hero.expense)}</p>
@@ -728,7 +728,7 @@ export default function Transactions() {
         {grouped.length > 0 ? grouped.map(group => (
           <div key={group.key}>
             <div className="flex justify-between items-center gap-3 px-4 py-2.5 bg-[#12294d] border-b border-white/5">
-              <h3 className="text-sm font-semibold text-slate-200 capitalize">{dayLabel(group.key)}</h3>
+              <h3 className="text-sm font-semibold text-slate-200 first-letter:uppercase">{dayLabel(group.key)}</h3>
               <span className={`text-sm font-semibold whitespace-nowrap ${group.net >= 0 ? 'text-green-400' : 'text-slate-300'}`}>
                 {group.net >= 0 ? '+' : '−'}{money(group.net)}
               </span>

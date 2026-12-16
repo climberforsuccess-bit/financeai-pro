@@ -193,7 +193,7 @@ export default function Dashboard() {
         ) : freeDate ? (
           <>
             <p className="text-slate-300 text-sm">{es ? 'Libre de deudas el' : 'Debt-free on'}</p>
-            <p className="text-4xl sm:text-5xl font-bold text-cyan-300 capitalize">
+            <p className="text-4xl sm:text-5xl font-bold text-cyan-300 first-letter:uppercase">
               {freeDate.toLocaleDateString(es ? 'es-US' : 'en-US', { month: 'long', year: 'numeric' })}
             </p>
             <p className="text-slate-300 mt-2">

@@ -490,7 +490,7 @@ export default function Debts() {
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
               <div className="rounded-xl border-l-4 border-cyan-300 bg-[#0d2242] p-4">
                 <p className="text-xs uppercase tracking-widest text-slate-400">{es ? 'Libre de deudas el' : 'Debt-free on'}</p>
-                <p className="mt-1 text-xl font-bold text-cyan-200 capitalize">{monthLabel(extraPlan.totalMonths)}</p>
+                <p className="mt-1 text-xl font-bold text-cyan-200 first-letter:uppercase">{monthLabel(extraPlan.totalMonths)}</p>
                 <p className="text-xs text-slate-400">{formatMonths(extraPlan.totalMonths)}</p>
               </div>
               <div className="rounded-xl border-l-4 border-green-400 bg-[#0d2242] p-4">
@@ -817,7 +817,7 @@ export default function Debts() {
                         <span>{es ? 'Interés' : 'Interest'} <b className="text-red-400">{money(interestMo)}/{es ? 'mes' : 'mo'}</b></span>
                         {Number(debt.minimum_payment) > 0 && <span>{es ? 'Mínimo' : 'Minimum'} <b className="text-orange-300">{money(Number(debt.minimum_payment))}</b></span>}
                         {payoffMonth ? (
-                          <span>{es ? 'Muere el' : 'Dies'} <b className="text-cyan-200 capitalize">{monthLabel(payoffMonth)}</b> <span className="text-slate-500">({es ? 'pagando mínimos' : 'paying minimums'}{freedChoice === 'next-debt' ? (es ? ', reciclando según tu decisión' : ', rolling over per your decision') : (es ? ', sin reciclar' : ', no rollover')})</span></span>
+                          <span>{es ? 'Muere el' : 'Dies'} <b className="text-cyan-200 inline-block first-letter:uppercase">{monthLabel(payoffMonth)}</b> <span className="text-slate-500">({es ? 'pagando mínimos' : 'paying minimums'}{freedChoice === 'next-debt' ? (es ? ', reciclando según tu decisión' : ', rolling over per your decision') : (es ? ', sin reciclar' : ', no rollover')})</span></span>
                         ) : missingMinimums.length === 0 ? (
                           <span className="text-amber-300">{es ? 'El mínimo no cubre el interés: no muere pagando solo el mínimo.' : 'The minimum does not cover interest: it never dies on minimums alone.'}</span>
                         ) : null}
