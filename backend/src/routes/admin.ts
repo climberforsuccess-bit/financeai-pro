@@ -102,6 +102,53 @@ router.get('/overview', async (_req: AuthRequest, res: Response) => {
         countRows('assets'),
       ])
 
+    // Retención honesta con lo que Auth guarda (created_at +
+    // last_sign_in_at; no hay historial de sesiones). Excluye admins,
+    // demo y cuentas de prueba. «Volvió» = último acceso ≥24 h tras
+    // registrarse. «Primera semana» = último acceso entre el día 1 y
+    // el 7; si volvió después, Auth no dice si también vino esa
+    // semana, así que es un piso, no el D7 exacto.
+    const admins = adminEmails()
+    const isReal = (u: any) => {
+      const email = (u.email || '').toLowerCase()
+      return (
+        email &&
+        !admins.includes(email) &&
+        !email.includes('+demo@') &&
+        !email.endsWith('@example.com') &&
+        !email.endsWith('.local') &&
+        !email.startsWith('test@')
+      )
+    }
+    const DAY = 24 * 60 * 60 * 1000
+    const realUsers = users.filter(isReal)
+    const lastSignIn = (u: any) =>
+      u.last_sign_in_at ? new Date(u.last_sign_in_at).getTime() : 0
+    const returnEligible = realUsers.filter((u) => now - created(u) >= DAY)
+    const returned = returnEligible.filter(
+      (u) => lastSignIn(u) - created(u) >= DAY,
+    )
+    const weekEligible = realUsers.filter((u) => now - created(u) >= 7 * DAY)
+    const firstWeek = weekEligible.filter((u) => {
+      const delta = lastSignIn(u) - created(u)
+      return delta >= DAY && delta <= 7 * DAY
+    })
+    const pct = (n: number, d: number) =>
+      d > 0 ? Math.round((n / d) * 100) : null
+    const retention = {
+      realUsers: realUsers.length,
+      returned: {
+        count: returned.length,
+        of: returnEligible.length,
+        pct: pct(returned.length, returnEligible.length),
+      },
+      firstWeek: {
+        count: firstWeek.length,
+        of: weekEligible.length,
+        pct: pct(firstWeek.length, weekEligible.length),
+      },
+    }
+
     const recentUsers = [...users]
       .sort((a, b) => created(b) - created(a))
       .slice(0, 50)
@@ -120,6 +167,7 @@ router.get('/overview', async (_req: AuthRequest, res: Response) => {
       aiUsage: { today: aiToday, month: aiMonth },
       records: { transactions, debts, cards, subscriptions, assets },
       recentUsers,
+      retention,
     })
   } catch (error: any) {
     console.error('❌ Admin overview error:', error)

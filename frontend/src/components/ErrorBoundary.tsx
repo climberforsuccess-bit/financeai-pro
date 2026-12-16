@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react'
+import { reportClientError } from '../lib/reportError'
 
 // Red de seguridad (14-dic-2026): sin esto, cualquier error de render
 // desmontaba toda la app y quedaba la pantalla negra. Ahora se muestra
@@ -15,6 +16,7 @@ export default class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: unknown) {
     console.error('ErrorBoundary:', error)
+    reportClientError(error)
   }
 
   componentDidUpdate(prev: Props) {

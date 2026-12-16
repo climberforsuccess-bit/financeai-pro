@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /settings
+Disallow: /login
+Disallow: /reset-password
+
+Sitemap: https://climberforsuccess.online/sitemap.xml

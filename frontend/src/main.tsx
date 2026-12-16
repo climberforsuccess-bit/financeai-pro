@@ -4,6 +4,7 @@ import App from './App.tsx'
 import { LanguageProvider } from './context/LanguageContext'
 import './index.css'
 import { useAuthStore } from './stores/authStore'
+import { installGlobalErrorReporting } from './lib/reportError'
 
 // Avisos de validación en el idioma elegido (el navegador los pone en el suyo)
 const validationMessage = (el: HTMLInputElement) => {
@@ -25,6 +26,8 @@ document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement
   if (el && 'setCustomValidity' in el) el.setCustomValidity('')
 }, true)
+
+installGlobalErrorReporting()
 
 // Inicializar auth cuando la app carga
 useAuthStore.getState().initAuth()

@@ -26,6 +26,11 @@ interface Overview {
   }
   records: Record<string, number>
   recentUsers: RecentUser[]
+  retention?: {
+    realUsers: number
+    returned: { count: number; of: number; pct: number | null }
+    firstWeek: { count: number; of: number; pct: number | null }
+  }
 }
 
 interface PromoCode {
@@ -220,6 +225,53 @@ export default function Admin() {
           </div>
         ))}
       </div>
+
+      {data.retention && (
+        <div className="bg-[#132c4f] rounded-xl p-4">
+          <h2 className="text-lg font-semibold text-white mb-1">
+            {es ? 'Retención (usuarios reales)' : 'Retention (real users)'}
+          </h2>
+          <p className="text-xs text-slate-400 mb-3">
+            {es
+              ? `${data.retention.realUsers} usuarios reales (sin admins, demo ni pruebas). Aproximado con el último acceso que guarda Auth; sin historial de sesiones.`
+              : `${data.retention.realUsers} real users (no admins, demo or tests). Approximated from the last sign-in Auth stores; no session history.`}
+          </p>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-400">
+                {es ? 'Volvió (≥24 h después)' : 'Returned (≥24 h later)'}
+              </p>
+              <p className="text-2xl font-bold text-cyan-300 mt-1">
+                {data.retention.returned.pct === null
+                  ? '—'
+                  : `${data.retention.returned.pct}%`}
+                <span className="text-sm text-slate-400 font-normal">
+                  {' '}
+                  ({data.retention.returned.count} de{' '}
+                  {data.retention.returned.of})
+                </span>
+              </p>
+            </div>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-slate-400">
+                {es
+                  ? 'Volvió en la primera semana'
+                  : 'Returned in the first week'}
+              </p>
+              <p className="text-2xl font-bold text-cyan-300 mt-1">
+                {data.retention.firstWeek.pct === null
+                  ? '—'
+                  : `${data.retention.firstWeek.pct}%`}
+                <span className="text-sm text-slate-400 font-normal">
+                  {' '}
+                  ({data.retention.firstWeek.count} de{' '}
+                  {data.retention.firstWeek.of})
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="bg-[#132c4f] rounded-xl p-4 overflow-x-auto">
         <h2 className="text-lg font-semibold text-white mb-3">
