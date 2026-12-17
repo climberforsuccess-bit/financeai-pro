@@ -1,1 +1,26 @@
-{"crons":[{"path":"/api/cron/process-subscriptions","schedule":"0 13 * * *"},{"path":"/api/cron/retention-emails","schedule":"30 13 * * *"},{"path":"/api/cron/card-due-alerts","schedule":"0 14 * * *"}],"rewrites":[{"destination":"/api/index","source":"/(.*)"}]}
+{
+  "crons": [
+    {
+      "path": "/api/cron/process-subscriptions",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/retention-emails",
+      "schedule": "30 13 * * *"
+    },
+    {
+      "path": "/api/cron/card-due-alerts",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/lead-magnet-emails",
+      "schedule": "0 15 * * *"
+    }
+  ],
+  "rewrites": [
+    {
+      "destination": "/api/index",
+      "source": "/(.*)"
+    }
+  ]
+}

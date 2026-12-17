@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express'
 import { processDueSubscriptions } from './subscriptions.js'
 import { processRetentionEmails } from '../services/retention.js'
 import { processCardDueAlerts } from '../services/cardDueAlerts.js'
+import { processLeadMagnetEmails } from '../services/leadMagnet.js'
 
 const router = Router()
 
@@ -63,5 +64,24 @@ async function cardDueHandler(req: Request, res: Response) {
 
 router.get('/card-due-alerts', cardDueHandler)
 router.post('/card-due-alerts', cardDueHandler)
+
+async function leadMagnetHandler(req: Request, res: Response) {
+  const secret = process.env.CRON_SECRET
+  if (!secret) return res.status(503).json({ error: 'not-configured' })
+  if (req.headers.authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ error: 'Unauthorized' })
+  }
+  try {
+    const result = await processLeadMagnetEmails()
+    if (!result.configured) return res.status(503).json({ error: 'not-configured' })
+    res.json({ success: true, ...result })
+  } catch (error: any) {
+    console.error('Cron lead magnet error:', error)
+    res.status(500).json({ error: error.message })
+  }
+}
+
+router.get('/lead-magnet-emails', leadMagnetHandler)
+router.post('/lead-magnet-emails', leadMagnetHandler)
 
 export default router

@@ -17,6 +17,7 @@ import promoRoutes from './routes/promo.js'
 import accountRoutes from './routes/account.js'
 import billingRoutes, { checkoutHandler, portalHandler, webhookHandler } from './routes/billing.js'
 import clientErrorsRoutes from './routes/clientErrors.js'
+import leadMagnetRoutes from './routes/leadMagnet.js'
 import { authMiddleware } from './middleware/auth.js'
 import { initializeSupabase } from './utils/supabase.js'
 
@@ -73,6 +74,8 @@ app.use((req, res, next) =>
     // webhook con firma Stripe (sin auth de usuario).
     // Errores del frontend: público con rate-limit (puede fallar antes del login).
     app.use('/api/client-errors', clientErrorsRoutes)
+    // Lead magnet de deuda: captura pública opcional en la landing.
+    app.use('/api/lead-magnet', leadMagnetRoutes)
     app.use('/api/billing', billingRoutes)
     app.post('/api/billing/checkout', authMiddleware, checkoutHandler)
     app.post('/api/billing/portal', authMiddleware, portalHandler)

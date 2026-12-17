@@ -96,6 +96,20 @@ const copy = {
       { q: '¿En qué idioma está?', a: 'En español e inglés, con selector en la app y zona horaria según tu ciudad.' },
       { q: '¿La IA puede inventar números?', a: 'Las cuentas las hace un motor determinista con tus datos y una validación rechaza cifras que no salgan de ahí. La IA solo explica.' },
     ],
+    leadTitle: 'Tu orden de pago por avalancha en 10 minutos',
+    leadSub: 'Qué tarjeta pagar primero para dejar de regalarle interés al banco — sin hojas de cálculo.',
+    leadIntro: '¿Tienes varias tarjetas y pagas "un poco a cada una"? Ese es el orden más caro que existe.',
+    leadItems: [
+      'Listar tus tarjetas en una tabla simple.',
+      'Ordenarlas de la tasa (APR) más alta a la más baja.',
+      'Saber exactamente a cuál va tu próximo dólar extra.',
+    ],
+    leadNote: 'Déjanos tu correo y te la enviamos. Sin spam, sin venderte humo: si luego quieres que la app lleve la cuenta por ti, existe; si no, la hoja es tuya igual. Y registrarte en la app sigue siendo gratis, con o sin hoja.',
+    leadPlaceholder: 'Tu correo',
+    leadButton: 'Enviarme la hoja',
+    leadSending: 'Enviando…',
+    leadDone: '✅ Revisa tu correo: tu hoja va en camino. Si no la ves, mira en Promociones o Spam.',
+    leadError: 'No se pudo enviar. Revisa el correo e inténtalo de nuevo.',
     finalCta: 'Empieza gratis en la beta',
     footer: 'FinanceAI Pro by Climberforsuccess — Hecho para la comunidad latina en EE.UU.',
     privacy: 'Política de Privacidad',
@@ -187,6 +201,20 @@ const copy = {
       { q: 'What language is it in?', a: 'Spanish and English, with an in-app selector and time zone based on your city.' },
       { q: 'Can the AI invent numbers?', a: 'The math is done by a deterministic engine using your data, and validation rejects figures that do not come from there. AI only explains.' },
     ],
+    leadTitle: 'Your avalanche payment order in 10 minutes',
+    leadSub: 'Which card to pay first so you stop giving interest away to the bank — no spreadsheets.',
+    leadIntro: 'Do you have several cards and pay "a little on each one"? That\'s the most expensive order there is.',
+    leadItems: [
+      'List your cards in a simple table.',
+      'Sort them from the highest rate (APR) to the lowest.',
+      'Know exactly where your next extra dollar goes.',
+    ],
+    leadNote: 'Leave us your email and we\'ll send it to you. No spam, no hype: if you later want the app to keep track for you, it exists; if not, the sheet is yours anyway. And signing up for the app stays free, with or without the sheet.',
+    leadPlaceholder: 'Your email',
+    leadButton: 'Send me the sheet',
+    leadSending: 'Sending…',
+    leadDone: '✅ Check your email: your sheet is on its way. If you don\'t see it, look in Promotions or Spam.',
+    leadError: 'Could not send. Check the email and try again.',
     finalCta: 'Start free in the beta',
     footer: 'FinanceAI Pro by Climberforsuccess — Made for the Latino community in the U.S.',
     privacy: 'Privacy Policy',
@@ -340,6 +368,76 @@ function DevicePreview({ c }: { c: Copy }) {
   )
 }
 
+// Lead magnet de deuda (16-dic-2026): captura opcional. Dos puertas, no un
+// peaje: el registro de la app sigue libre, la hoja es opcional.
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001'
+
+function LeadMagnetSection({ c, language }: { c: Copy; language: 'es' | 'en' }) {
+  const [email, setEmail] = useState('')
+  const [state, setState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle')
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    if (state === 'sending') return
+    setState('sending')
+    try {
+      const res = await fetch(`${API_URL}/api/lead-magnet`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), lang: language }),
+      })
+      if (!res.ok) throw new Error('bad')
+      setState('done')
+    } catch {
+      setState('error')
+    }
+  }
+
+  return (
+    <section className="mx-auto max-w-4xl px-5 pb-20">
+      <div className="rounded-3xl border border-cyan-300/30 bg-[#132c4f] p-8 sm:p-10">
+        <p className="text-3xl" aria-hidden="true">🧾</p>
+        <h2 className="mt-3 text-3xl font-bold sm:text-4xl">{c.leadTitle}</h2>
+        <p className="mt-2 text-lg text-cyan-200">{c.leadSub}</p>
+        <p className="mt-5 text-slate-200">{c.leadIntro}</p>
+        <p className="mt-4 text-slate-300">{language === 'es' ? 'Con esta hoja gratuita en español vas a:' : 'With this free sheet you will:'}</p>
+        <ol className="mt-3 list-decimal space-y-2 pl-6 text-slate-200">
+          {c.leadItems.map((i) => <li key={i}>{i}</li>)}
+        </ol>
+        <p className="mt-5 text-slate-300">{c.leadNote}</p>
+        {state === 'done' ? (
+          <p className="mt-6 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-5 py-4 font-semibold text-emerald-200" role="status">
+            {c.leadDone}
+          </p>
+        ) : (
+          <form onSubmit={submit} className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <label className="sr-only" htmlFor="lead-email">{c.leadPlaceholder}</label>
+            <input
+              id="lead-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={c.leadPlaceholder}
+              className="min-w-0 flex-1 rounded-xl border border-white/20 bg-[#0d2242] px-5 py-3.5 text-white placeholder:text-slate-400 focus:border-cyan-300 focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={state === 'sending'}
+              className="rounded-xl bg-cyan-300 px-7 py-3.5 font-bold text-[#081426] transition hover:bg-cyan-200 disabled:opacity-60"
+            >
+              {state === 'sending' ? c.leadSending : c.leadButton}
+            </button>
+          </form>
+        )}
+        {state === 'error' && (
+          <p className="mt-3 text-sm font-medium text-red-300" role="alert">{c.leadError}</p>
+        )}
+      </div>
+    </section>
+  )
+}
+
 export default function Landing() {
   const { language, setLanguage } = useLanguage()
   const c = copy[language]
@@ -421,6 +519,8 @@ export default function Landing() {
       </section>
 
       <DevicePreview c={c} />
+
+      <LeadMagnetSection c={c} language={language} />
 
       {/* Valor real de hoy */}
       <section className="mx-auto max-w-6xl px-5 pb-20">
