@@ -23,6 +23,13 @@ const copy = {
       'Registra tus tarjetas y deudas, y la app te dice qué pagar primero, cuándo vences y en qué fecha quedas libre de deudas. Sin conectar tu banco. La IA explica con tus números; nunca inventa una cifra.',
     heroCta: 'Quiero ser probador',
     heroNote: 'Gratis durante la beta. Sin tarjeta para registrarte.',
+    aboutTitle: 'Qué es FinanceAI Pro',
+    aboutBody:
+      'FinanceAI Pro es una aplicación web de finanzas personales en español e inglés que ayuda a organizar deudas, tarjetas de crédito, suscripciones, presupuestos y metas, con escáner de recibos y un asistente de IA que explica los números del propio usuario.',
+    aboutGoogle:
+      'El inicio de sesión con Google se usa únicamente para autenticar la cuenta del usuario (entrar sin crear otra contraseña); la app no accede a su Gmail, Drive, contactos ni a ningún otro dato de Google.',
+    aboutMoney:
+      'La app no conecta cuentas bancarias, no guarda ni mueve dinero del usuario: solo lleva los registros y cálculos que cada persona introduce.',
     example: 'Datos de ejemplo',
     mockFree: 'Libre de deudas el',
     mockDate: 'marzo 2028',
@@ -128,6 +135,13 @@ const copy = {
       'Log your cards and debts, and the app tells you what to pay first, when each payment is due, and the date you become debt-free. No bank connection. AI explains using your numbers; it never invents a figure.',
     heroCta: 'I want to be a tester',
     heroNote: 'Free during the beta. No card required to sign up.',
+    aboutTitle: 'What FinanceAI Pro is',
+    aboutBody:
+      'FinanceAI Pro is a personal finance web application in Spanish and English that helps users organize debts, credit cards, subscriptions, budgets and goals, with a receipt scanner and an AI assistant that explains each user\'s own numbers.',
+    aboutGoogle:
+      'Google sign-in is used only to authenticate the user\'s account (signing in without creating another password); the app does not access their Gmail, Drive, contacts, or any other Google data.',
+    aboutMoney:
+      'The app does not connect bank accounts and does not hold or move the user\'s money: it only keeps the records and calculations each person enters.',
     example: 'Sample data',
     mockFree: 'Debt-free on',
     mockDate: 'March 2028',
@@ -514,6 +528,20 @@ export default function Landing() {
             <div className="mt-5 flex justify-end">
               <span className="rounded-full bg-amber-400 px-4 py-2 text-sm font-bold text-[#081426] shadow-lg">✨ {c.mockAsk}</span>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Qué es FinanceAI Pro: propósito claro de la app (cumplimiento Google) */}
+      <section className="mx-auto max-w-4xl px-5 pb-20">
+        <div className="rounded-3xl border border-cyan-300/30 bg-[#132c4f] p-8">
+          <h2 className="text-center text-3xl font-bold sm:text-4xl">{c.aboutTitle}</h2>
+          <p className="mt-6 text-lg leading-relaxed text-slate-200">{c.aboutBody}</p>
+          <p className="mt-4 leading-relaxed text-slate-300">{c.aboutGoogle}</p>
+          <p className="mt-4 leading-relaxed text-slate-300">{c.aboutMoney}</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-6">
+            <Link to="/privacy" className="font-semibold text-cyan-300 underline decoration-cyan-300/50 underline-offset-4 hover:text-cyan-200">{c.privacy}</Link>
+            <Link to="/terms" className="font-semibold text-cyan-300 underline decoration-cyan-300/50 underline-offset-4 hover:text-cyan-200">{c.terms}</Link>
           </div>
         </div>
       </section>
