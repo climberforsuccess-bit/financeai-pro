@@ -206,6 +206,30 @@ export async function portalHandler(req: AuthRequest, res: Response) {
   }
 }
 
+// Estado final de user_plans ante un evento de suscripción.
+// Regla de Orledis (17-dic-2026): si un fundador echa para atrás su
+// decisión y la suscripción TERMINA (deleted, o status canceled /
+// unpaid / incomplete_expired), su cupo de los primeros 100 se libera
+// (is_founder=false) y el contador echa para atrás. Una cancelación
+// programada al fin del periodo (cancel_at_period_end=true con status
+// active) NO libera todavía: sigue fundador hasta que termine de
+// verdad, y ese momento llega como deleted/canceled.
+export function subscriptionPlanState(
+  eventType: string,
+  status: string | undefined,
+  metadata: Record<string, string> | undefined,
+): { plan: 'pro' | 'free'; is_founder: boolean; billing_plan: string | null } {
+  const active =
+    eventType !== 'customer.subscription.deleted' &&
+    ['active', 'trialing', 'past_due'].includes(status || '')
+  if (!active) return { plan: 'free', is_founder: false, billing_plan: null }
+  return {
+    plan: 'pro',
+    is_founder: metadata?.is_founder === 'true',
+    billing_plan: metadata?.billing_plan || null,
+  }
+}
+
 // Webhook: cuerpo crudo (express.raw en server.ts), firma verificada.
 // Idempotente: cada evento deja user_plans en el estado final, repetir
 // el mismo evento no cambia nada.
@@ -248,18 +272,17 @@ export async function webhookHandler(req: Request, res: Response) {
           obj.id,
         ))
       if (profileId) {
-        const active =
-          event.type !== 'customer.subscription.deleted' &&
-          ['active', 'trialing', 'past_due'].includes(obj.status)
+        const state = subscriptionPlanState(event.type, obj.status, obj.metadata)
         await upsertPlan({
           profile_id: profileId,
-          plan: active ? 'pro' : 'free',
+          plan: state.plan,
           // Sin expiración mientras la suscripción viva: si un webhook
           // de renovación se pierde, no se le corta Pro a quien paga.
-          // El evento deleted/canceled es el que quita el plan.
+          // El evento deleted/canceled es el que quita el plan y libera
+          // el cupo de fundador (ver subscriptionPlanState).
           plan_expires_at: null,
-          is_founder: obj.metadata?.is_founder === 'true',
-          billing_plan: obj.metadata?.billing_plan || null,
+          is_founder: state.is_founder,
+          billing_plan: state.billing_plan,
           stripe_customer_id: typeof obj.customer === 'string' ? obj.customer : null,
           stripe_subscription_id: obj.id || null,
         })
