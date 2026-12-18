@@ -14,6 +14,8 @@ const EXCLUDED = new Set([
   'orledisyuma@gmail.com',
   'orledis.oliveros@gmail.com',
   'demo@prueba.com',
+  'orledisyuma+demo@gmail.com', // demo actual (cambió el 16-dic-2026)
+  'test@prueba.com', // cuenta de prueba
   'yula87ramos@gmail.com',
   // Lista revisada por Orledis el 16-dic-2026 (39 cuentas → 23 elegibles):
   'hello@coachreach.online', // cuenta suya
