@@ -1,6 +1,12 @@
 import { supabase } from '../lib/supabase.js'
 
-// Correos de retención día 3 / día 7 (texto aprobado por Orledis 14-dic-2026).
+// Correos de retención día 2 / día 4 (cadencia aprobada por Orledis
+// 17-dic-2026: día 0 bienvenida, día 2 y día 4, cada uno SOLO si la
+// persona no ha hecho la acción; antes día 3 / día 7).
+// Nota: la tabla retention_emails tiene check (kind in ('day3','day7')),
+// así que los kinds almacenados se reutilizan como ranuras: 'day3' = correo
+// del día 2 y 'day7' = correo del día 4. Renombrarlos exige migración y no
+// aporta nada al usuario; si algún día se migra, actualizar KIND_* abajo.
 // Señal de actividad: last_sign_in_at de auth (service role) + conteo de
 // debts/cards. Solo usuarios creados después de la activación
 // (RETENTION_ACTIVATED_AT o la fecha de despliegue de este sistema).
@@ -10,6 +16,7 @@ const EXCLUDED = new Set([
   'orledisyuma@gmail.com',
   'orledis.oliveros@gmail.com',
   'demo@prueba.com',
+  'orledisyuma+demo@gmail.com',
   'yula87ramos@gmail.com',
 ])
 const DAY = 24 * 60 * 60 * 1000
@@ -30,34 +37,36 @@ const btn = (t: string) =>
   `<p style="margin:24px 0"><a href="https://climberforsuccess.online" style="background:#22d3ee;color:#081426;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">${t}</a></p>`
 
 const EMAILS = {
+  // Ranura 'day3' = correo del día 2 (ver nota arriba).
   day3: {
-    subject: 'Tu fecha libre de deuda te espera / Your debt-free date is waiting',
+    subject: 'Tu mapa empieza con una tarjeta / Your map starts with one card',
     html: shell(
-      'Tu fecha libre de deuda te espera',
-      p('Hace 3 días creaste tu cuenta en FinanceAI Pro y todavía no viste lo más útil: tu fecha libre de deuda.') +
-        p('Toma 2 minutos: registra una deuda o tarjeta —solo el saldo y el pago mínimo— y el Dashboard te dice cuándo sales y qué pagar primero.') +
-        p('Sin conectar tu banco. Sin compromiso.') +
+      'Tu mapa empieza con una tarjeta',
+      p('Hace dos días diste el primer paso. Hoy toca el segundo, y toma dos minutos: registra tu tarjeta de mayor interés, o escanea tu último recibo con la cámara.') +
+        p('En cuanto la app tenga tu primera tarjeta, te dice cuánto interés te está costando al mes y en qué orden atacarla. Sin conectar tu banco, sin hojas de cálculo.') +
+        p('<strong>Tu decisión, nuestro mapa.</strong>') +
         btn('Entrar a FinanceAI Pro') +
-        p('¿Te trabó algo al registrarte? Responde a este correo y te ayudo directo.'),
-      p("You created your FinanceAI Pro account 3 days ago and haven't seen the most useful part yet: your debt-free date.") +
-        p('It takes 2 minutes: add one debt or card —just the balance and minimum payment— and the Dashboard tells you when you\'ll be out and what to pay first.') +
-        p('No bank connection. No commitment.') +
+        p('¿Te trabó algo? Responde a este correo y te ayudo directo. Si no quieres estos correos, responde «salir» y no te escribimos más.'),
+      p('Two days ago you took the first step. Today is step two, and it takes two minutes: add your highest-interest card, or scan your last receipt with the camera.') +
+        p('As soon as the app has your first card, it tells you how much interest it is costing you each month and in what order to attack it. No bank connection, no spreadsheets.') +
+        p('<strong>Your decision, our map.</strong>') +
         btn('Open FinanceAI Pro') +
-        p("Did something block you at signup? Reply to this email and I'll help you directly."),
+        p('Did something block you? Reply to this email and I\'ll help you directly. If you don\'t want these emails, reply "unsubscribe" and we won\'t write again.'),
     ),
   },
+  // Ranura 'day7' = correo del día 4 (ver nota arriba).
   day7: {
-    subject: 'Una deuda registrada cambia todo el plan / One debt entered changes the whole plan',
+    subject: 'Pregúntale a tu realidad / Ask your reality',
     html: shell(
-      'Una deuda registrada cambia todo el plan',
-      p('Ya entraste a FinanceAI Pro, pero sin una deuda registrada la app no puede trabajar para ti: no hay fecha libre de deuda, ni orden de pago, ni alerta de utilización.') +
-        p('Empieza por la tarjeta que más te preocupa. Saldo, límite y pago mínimo. Nada más. En cuanto la guardes verás tu fecha y cuánto interés te cuesta al mes.') +
-        btn('Registrar mi primera deuda') +
-        p('PS: si prefieres empezar por gastos, escanea un recibo con el botón de cámara. Foto y listo.'),
-      p("You've been inside FinanceAI Pro, but without a debt entered the app can't work for you: no debt-free date, no payoff order, no utilization alert.") +
-        p("Start with the card that worries you most. Balance, limit and minimum payment. That's it. As soon as you save it you'll see your date and what interest costs you each month.") +
-        btn('Add my first debt') +
-        p('PS: if you\'d rather start with spending, scan a receipt with the camera button. Snap and done.'),
+      'Pregúntale a tu realidad',
+      p('¿Sabías que puedes preguntarle a la IA con tus propios números? Entra a Tarjetas y toca «Preguntar IA»: ¿cuál pago primero?, ¿cuánto me cuesta esta compra?, ¿cuándo salgo de deudas?') +
+        p('No te responde con consejos genéricos: te responde con tus saldos, tus tasas y tus fechas. Pruébalo hoy con una pregunta real.') +
+        btn('Preguntar a la IA') +
+        p('Si no quieres estos correos, responde «salir» y no te escribimos más.'),
+      p('Did you know you can ask the AI with your own numbers? Go to Cards and tap "Ask AI": which one do I pay first? What does this purchase cost me? When will I be debt-free?') +
+        p('It doesn\'t answer with generic advice: it answers with your balances, your rates and your dates. Try it today with a real question.') +
+        btn('Ask the AI') +
+        p('If you don\'t want these emails, reply "unsubscribe" and we won\'t write again.'),
     ),
   },
 } as const
@@ -90,46 +99,47 @@ async function send(kind: Kind, profileId: string, email: string, apiKey: string
 
 export async function processRetentionEmails() {
   const apiKey = process.env.RESEND_API_KEY
-  if (!apiKey) return { configured: false, day3: 0, day7: 0 }
+  if (!apiKey) return { configured: false, day2: 0, day4: 0 }
   const now = Date.now()
   const activated = new Date(ACTIVATED_AT).getTime()
-  let day3 = 0
-  let day7 = 0
+  let day2 = 0
+  let day4 = 0
 
   for (let page = 1; page <= 20; page++) {
     const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 100 })
     if (error || !data?.users?.length) break
     for (const u of data.users) {
-      if (!u.email || !u.email_confirmed_at || EXCLUDED.has(u.email.toLowerCase())) continue
+      if (!u.email || !u.email_confirmed_at || EXCLUDED.has(u.email.toLowerCase()) || u.email.toLowerCase().includes('+demo@')) continue
       const created = new Date(u.created_at).getTime()
       if (created < activated) continue
       const age = now - created
       const lastSignIn = u.last_sign_in_at ? new Date(u.last_sign_in_at).getTime() : created
       const returned = lastSignIn > created + DAY
 
-      // Día 3: ventana 3–4 días, sin segunda sesión.
-      if (age >= 3 * DAY && age < 4 * DAY && !returned) {
-        if (await send('day3', u.id, u.email, apiKey)) day3++
+      // Solo cuentan las ventanas día 2 (2–3 días) y día 4 (4–5 días).
+      const inDay2 = age >= 2 * DAY && age < 3 * DAY
+      const inDay4 = age >= 4 * DAY && age < 5 * DAY
+      if (!inDay2 && !inDay4) continue
+      const [{ count: debts }, { count: cards }] = await Promise.all([
+        supabase.from('debts').select('id', { count: 'exact', head: true }).eq('profile_id', u.id),
+        supabase.from('cards').select('id', { count: 'exact', head: true }).eq('profile_id', u.id),
+      ])
+      const hasData = (debts ?? 0) > 0 || (cards ?? 0) > 0
+
+      // Día 2: solo si aún no registró tarjetas ni deudas (la acción).
+      if (inDay2) {
+        if (!hasData && (await send('day3', u.id, u.email, apiKey))) day2++
         continue
       }
-      // Día 7: ventana 7–8 días, volvió, cero deudas y cero tarjetas.
-      // Si recibió día 3 y nunca volvió, no recibe día 7 (returned lo cubre);
-      // máximo uno por semana: si hay envío en 7 días, se salta.
-      if (age >= 7 * DAY && age < 8 * DAY && returned) {
-        const [{ count: debts }, { count: cards }, { data: prior }] = await Promise.all([
-          supabase.from('debts').select('id', { count: 'exact', head: true }).eq('profile_id', u.id),
-          supabase.from('cards').select('id', { count: 'exact', head: true }).eq('profile_id', u.id),
-          supabase.from('retention_emails').select('sent_at').eq('profile_id', u.id),
-        ])
-        if ((debts ?? 0) > 0 || (cards ?? 0) > 0) continue
-        const recent = (prior ?? []).some(
-          (r: any) => now - new Date(r.sent_at).getTime() < 7 * DAY,
-        )
-        if (recent) continue
-        if (await send('day7', u.id, u.email, apiKey)) day7++
+      // Día 4 (último): solo si no volvió tras el registro O sigue sin
+      // datos. Quien volvió Y ya tiene datos está activo: no se le escribe.
+      // Si ignoró el día 2 y sigue sin volver, este aún puede salir;
+      // después de este, silencio.
+      if (inDay4 && (!returned || !hasData)) {
+        if (await send('day7', u.id, u.email, apiKey)) day4++
       }
     }
     if (data.users.length < 100) break
   }
-  return { configured: true, day3, day7 }
+  return { configured: true, day2, day4 }
 }
