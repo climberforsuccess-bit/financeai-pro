@@ -3,6 +3,7 @@ import { processDueSubscriptions } from './subscriptions.js'
 import { processRetentionEmails } from '../services/retention.js'
 import { processCardDueAlerts } from '../services/cardDueAlerts.js'
 import { processLeadMagnetEmails } from '../services/leadMagnet.js'
+import { processWeeklyActiveEmails } from '../services/weeklyActive.js'
 
 const router = Router()
 
@@ -83,5 +84,24 @@ async function leadMagnetHandler(req: Request, res: Response) {
 
 router.get('/lead-magnet-emails', leadMagnetHandler)
 router.post('/lead-magnet-emails', leadMagnetHandler)
+
+async function weeklyActiveHandler(req: Request, res: Response) {
+  const secret = process.env.CRON_SECRET
+  if (!secret) return res.status(503).json({ error: 'not-configured' })
+  if (req.headers.authorization !== `Bearer ${secret}`) {
+    return res.status(401).json({ error: 'Unauthorized' })
+  }
+  try {
+    const result = await processWeeklyActiveEmails()
+    if (!result.configured) return res.status(503).json({ error: 'not-configured' })
+    res.json({ success: true, ...result })
+  } catch (error: any) {
+    console.error('Cron weekly active error:', error)
+    res.status(500).json({ error: error.message })
+  }
+}
+
+router.get('/weekly-active-email', weeklyActiveHandler)
+router.post('/weekly-active-email', weeklyActiveHandler)
 
 export default router
