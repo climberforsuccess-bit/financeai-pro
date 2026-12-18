@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase.js'
 import { AuthRequest } from '../middleware/auth.js'
 import { generatePromoCode } from './promo.js'
 import { planRelaunch, sendRelaunch } from '../services/relaunch.js'
+import { registerOptOut } from '../services/emailOptOut.js'
 
 // Panel de administración (14-dic-2026): solo lectura + activar/quitar Pro
 // a mano. La autoridad es esta lista del backend; el frontend solo decide
@@ -313,6 +314,18 @@ router.post('/relaunch-email', async (req: AuthRequest, res: Response) => {
     console.error('❌ Admin relaunch error:', error)
     res.status(500).json({ error: 'Relaunch failed' })
   }
+})
+
+// Registrar una baja de correo: alguien respondió «salir» y ningún
+// correo de retención/lead/relanzamiento/semanal le vuelve a escribir.
+router.post('/email-opt-out', async (req: AuthRequest, res: Response) => {
+  const email = String(req.body?.email || '').trim().toLowerCase()
+  if (!email || !email.includes('@')) {
+    return res.status(400).json({ error: 'invalid-email' })
+  }
+  const ok = await registerOptOut(email)
+  if (!ok) return res.status(503).json({ error: 'opt-out-failed' })
+  res.json({ ok: true, email })
 })
 
 export default router

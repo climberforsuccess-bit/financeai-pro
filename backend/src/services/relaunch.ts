@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase.js'
 import { generatePromoCode } from '../routes/promo.js'
+import { getOptedOutEmails } from './emailOptOut.js'
 
 // Correo de relanzamiento a usuarios anteriores (texto aprobado por
 // Orledis el 14-dic-2026; ver files/correo-relanzamiento-2026-12-14.md).
@@ -102,6 +103,8 @@ async function collect() {
     !!sentError && (sentError.code === 'PGRST205' || sentError.code === '42P01')
   if (sentError && !migrationPending) throw sentError
   const alreadySent = new Set((sentRows || []).map((r: any) => r.profile_id))
+  const optedOut = await getOptedOutEmails()
+  if (!optedOut) throw new Error('opt-out-check-failed')
 
   const activated = new Date(ACTIVATED_AT).getTime()
   const plan: RelaunchPlan = {
@@ -117,7 +120,7 @@ async function collect() {
   const eligible: any[] = []
   for (const u of users) {
     const email = (u.email || '').toLowerCase()
-    if (!email || EXCLUDED.has(email)) { plan.excluded++; continue }
+    if (!email || EXCLUDED.has(email) || optedOut.has(email)) { plan.excluded++; continue }
     if (!u.email_confirmed_at) { plan.unconfirmed++; continue }
     if (new Date(u.created_at).getTime() >= activated) {
       plan.registeredAfterActivation++; continue

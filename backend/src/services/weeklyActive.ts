@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase.js'
 import { DEFAULT_TIMEZONE, getUserTimezones, todayInTimezone } from './timezone.js'
 import { nextDueDate } from './cardDueAlerts.js'
+import { getOptedOutEmails } from './emailOptOut.js'
 
 // Correo semanal a usuarios ACTIVOS (aprobado por Orledis 17-dic-2026):
 // una vez a la semana, valor primero con SUS números reales calculados
@@ -109,6 +110,8 @@ export async function processWeeklyActiveEmails() {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) return { configured: false, sent: 0 }
   const now = Date.now()
+  const optedOut = await getOptedOutEmails()
+  if (!optedOut) return { configured: true, sent: 0, error: 'opt-out-check-failed' }
   const { key, week } = weekKey()
   const tip = TIPS[week % TIPS.length]
   let sent = 0
@@ -119,7 +122,7 @@ export async function processWeeklyActiveEmails() {
     for (const u of data.users) {
       if (!u.email || !u.email_confirmed_at) continue
       const email = u.email.toLowerCase()
-      if (EXCLUDED.has(email) || email.includes('+demo@')) continue
+      if (EXCLUDED.has(email) || email.includes('+demo@') || optedOut.has(email)) continue
       const created = new Date(u.created_at).getTime()
       if (now - created < 7 * DAY) continue // en secuencia día 0/2/4
       const lastSignIn = u.last_sign_in_at ? new Date(u.last_sign_in_at).getTime() : 0

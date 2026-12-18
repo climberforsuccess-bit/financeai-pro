@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase.js'
+import { getOptedOutEmails } from './emailOptOut.js'
 
 // Correos de retención día 2 / día 4 (cadencia aprobada por Orledis
 // 17-dic-2026: día 0 bienvenida, día 2 y día 4, cada uno SOLO si la
@@ -100,6 +101,8 @@ async function send(kind: Kind, profileId: string, email: string, apiKey: string
 export async function processRetentionEmails() {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) return { configured: false, day2: 0, day4: 0 }
+  const optedOut = await getOptedOutEmails()
+  if (!optedOut) return { configured: true, day2: 0, day4: 0, error: 'opt-out-check-failed' }
   const now = Date.now()
   const activated = new Date(ACTIVATED_AT).getTime()
   let day2 = 0
@@ -109,7 +112,7 @@ export async function processRetentionEmails() {
     const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 100 })
     if (error || !data?.users?.length) break
     for (const u of data.users) {
-      if (!u.email || !u.email_confirmed_at || EXCLUDED.has(u.email.toLowerCase()) || u.email.toLowerCase().includes('+demo@')) continue
+      if (!u.email || !u.email_confirmed_at || EXCLUDED.has(u.email.toLowerCase()) || u.email.toLowerCase().includes('+demo@') || optedOut.has(u.email.toLowerCase())) continue
       const created = new Date(u.created_at).getTime()
       if (created < activated) continue
       const age = now - created

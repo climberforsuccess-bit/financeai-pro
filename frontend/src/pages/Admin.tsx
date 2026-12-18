@@ -3,6 +3,7 @@ import apiClient from '../services/apiClient'
 import { useLanguage } from '../context/LanguageContext'
 import {
   planRelaunchEmail,
+  registerEmailOptOut,
   sendRelaunchEmail,
   type RelaunchPlan,
   type RelaunchResult,
@@ -61,6 +62,8 @@ export default function Admin() {
     useState<RelaunchResult | null>(null)
   const [relaunchConfirm, setRelaunchConfirm] = useState(false)
   const [relaunchError, setRelaunchError] = useState('')
+  const [optOutEmail, setOptOutEmail] = useState('')
+  const [optOutMsg, setOptOutMsg] = useState('')
 
   const loadCodes = () => {
     apiClient
@@ -548,6 +551,54 @@ export default function Admin() {
         {relaunchError && (
           <p className="mt-4 text-sm text-red-300">{relaunchError}</p>
         )}
+      </div>
+
+      <div className="bg-[#132c4f] rounded-xl p-4">
+        <h2 className="text-lg font-semibold text-white mb-1">
+          {es ? 'Baja de correos' : 'Email opt-out'}
+        </h2>
+        <p className="text-xs text-slate-400 mb-4">
+          {es
+            ? 'Si alguien responde «salir» a un correo, registra su correo aquí y ningún correo de retención, lead magnet, relanzamiento o semanal le vuelve a escribir.'
+            : 'If someone replies "unsubscribe", register their email here and no retention, lead magnet, relaunch or weekly email will write to them again.'}
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <input
+            type="email"
+            value={optOutEmail}
+            onChange={(e) => setOptOutEmail(e.target.value)}
+            placeholder="correo@ejemplo.com"
+            className="bg-[#0e2140] text-white rounded-lg px-3 py-2 text-sm flex-1 min-w-[220px]"
+          />
+          <button
+            disabled={busy === 'opt-out' || !optOutEmail.includes('@')}
+            onClick={async () => {
+              setBusy('opt-out')
+              setOptOutMsg('')
+              try {
+                await registerEmailOptOut(optOutEmail.trim())
+                setOptOutMsg(
+                  es
+                    ? `✅ Baja registrada: ${optOutEmail.trim()}`
+                    : `✅ Opt-out registered: ${optOutEmail.trim()}`,
+                )
+                setOptOutEmail('')
+              } catch {
+                setOptOutMsg(
+                  es
+                    ? 'No se pudo registrar la baja. Inténtalo otra vez.'
+                    : 'Could not register the opt-out. Try again.',
+                )
+              } finally {
+                setBusy('')
+              }
+            }}
+            className="bg-cyan-400 text-[#081426] font-semibold px-4 py-2 rounded-lg disabled:opacity-50"
+          >
+            {es ? 'Registrar baja' : 'Register opt-out'}
+          </button>
+        </div>
+        {optOutMsg && <p className="mt-4 text-sm text-slate-200">{optOutMsg}</p>}
       </div>
     </div>
   )

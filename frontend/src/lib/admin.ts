@@ -48,3 +48,7 @@ export async function sendRelaunchEmail(): Promise<RelaunchResult> {
   })
   return r.data
 }
+
+export async function registerEmailOptOut(email: string): Promise<void> {
+  await apiClient.post('/api/admin/email-opt-out', { email })
+}

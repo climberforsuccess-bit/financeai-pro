@@ -1,12 +1,13 @@
 import { supabase } from '../lib/supabase.js'
+import { getOptedOutEmails } from './emailOptOut.js'
 
 // Lead magnet de deuda (aprobado por Orledis 16-dic-2026): hoja gratuita
 // «Tu orden de pago por avalancha en 10 minutos» + secuencia de 3 correos.
 // Dos puertas, no un peaje: la hoja es opcional y el registro sigue libre.
 // Cada correo una sola vez por persona (claim atómico sobre *_sent_at).
 // NOTA baja: cada correo dice «responde salir y no te escribimos más»;
-// no hay automatización de baja: si alguien responde salir, Orledis lo ve
-// en climberforsuccess@gmail.com y se borra su fila de lead_magnets a mano.
+// la baja se registra en email_opt_outs desde Admin cuando alguien
+// responde salir a climberforsuccess@gmail.com; esta secuencia la respeta.
 
 export const LEAD_EXCLUDED = new Set([
   'climberforsuccess@gmail.com',
@@ -202,6 +203,8 @@ async function sendEmail(kind: Kind, email: string, lang: Lang, apiKey: string) 
 export async function sendLeadEmail(kind: Kind, id: string, email: string, lang: Lang) {
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey || LEAD_EXCLUDED.has(email)) return false
+  const optedOut = await getOptedOutEmails()
+  if (!optedOut || optedOut.has(email.toLowerCase())) return false
   const column = COLUMN[kind]
   const { data, error } = await supabase
     .from('lead_magnets')
