@@ -12,7 +12,7 @@ function welcomeHtml() {
 <html lang="es"><body style="margin:0;padding:24px;background:#081426;font-family:Arial,Helvetica,sans-serif;color:#e2e8f0">
 <div style="max-width:560px;margin:0 auto;background:#0e2140;border-radius:12px;padding:32px">
 <h1 style="color:#22d3ee;font-size:24px;margin:0 0 16px">Bienvenido a FinanceAI Pro</h1>
-<p style="line-height:1.6">Felicidades por dar el primer paso. Seamos claros desde el principio: nosotros no vamos a resolver tu deuda por ti — nadie puede hacerlo. Pero sí vamos a acompañarte en el proceso para que salgas de ella: con tu orden de pago claro, tus fechas vigiladas y tus números siempre a la vista, en español y sin conectar tu banco.</p>
+<p style="line-height:1.6">Felicidades por dar el primer paso. Seamos claros desde el principio: nosotros no vamos a resolver tu deuda por ti — nadie puede hacerlo. Pero sí vamos a acompañarte en el proceso para que salgas de ella: con tu orden de pago claro, tus fechas vigiladas, tus números siempre a la vista y consejos claros guiados por inteligencia artificial, basados en tu realidad específica —tus saldos, tus tasas, tus fechas—, en español y sin conectar tu banco.</p>
 <p style="line-height:1.6">Empieza en 2 minutos:</p>
 <ol style="line-height:1.8">
 <li>Registra tu primera deuda o tarjeta.</li>
@@ -26,7 +26,7 @@ function welcomeHtml() {
 <p style="line-height:1.6;color:#94a3b8">PS: el escáner de recibos es tu atajo diario — foto al recibo y el gasto queda registrado en segundos.</p>
 <hr style="border:none;border-top:1px solid #1e3a5f;margin:32px 0">
 <h1 style="color:#22d3ee;font-size:24px;margin:0 0 16px">Welcome to FinanceAI Pro</h1>
-<p style="line-height:1.6">Congratulations on taking the first step. Let's be clear from the start: we are not going to pay off your debt for you — nobody can do that. But we will walk with you through the process of getting out of it: with a clear payoff order, your due dates watched, and your numbers always in view, in English or Spanish, without connecting your bank.</p>
+<p style="line-height:1.6">Congratulations on taking the first step. Let's be clear from the start: we are not going to pay off your debt for you — nobody can do that. But we will walk with you through the process of getting out of it: with a clear payoff order, your due dates watched, your numbers always in view, and clear AI-guided advice based on your specific reality — your balances, your rates, your dates — in English or Spanish, without connecting your bank.</p>
 <p style="line-height:1.6">Start in 2 minutes:</p>
 <ol style="line-height:1.8">
 <li>Add your first debt or card.</li>
