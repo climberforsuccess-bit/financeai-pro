@@ -262,10 +262,13 @@ export function validateInsights(
   collect(facts)
   collect(actions)
 
+  // Regex: \d+ primero; con \d{1,3} inicial, "1200" se parseaba como 120
+  // y la validación rechazaba cifras correctas sin separador de miles
+  // (visto 19-dic-2026 migrando a gpt-6-luna, que escribe 1200 sin coma).
   const invented: number[] = []
   for (const insight of insights) {
     const text = `${insight.title} ${insight.message}`
-    const numbers = text.match(/\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?/g) || []
+    const numbers = text.match(/\d+(?:,\d{3})*(?:\.\d+)?/g) || []
     for (const raw of numbers) {
       const n = parseFloat(raw.replace(/,/g, ''))
       if (Number.isInteger(n) && n <= 31) continue

@@ -7,6 +7,28 @@ import { AIInsight, FinancialAction, FinancialFacts } from './financialContext.j
 
 let openaiInstance: OpenAI | null = null
 
+// Migración 19-dic-2026: gpt-4o-mini se retira de la API el 14-ene-2027.
+// Default gpt-6-luna (reemplazo recomendado por OpenAI). Es modelo de
+// razonamiento: rechaza temperature (solo acepta el default 1) y max_tokens
+// (exige max_completion_tokens); verificado contra la API el 19-dic-2026.
+// OPENAI_MODEL sigue pudiendo fijar otro modelo; los parámetros se adaptan
+// por familia para que un override a un modelo legado (gpt-4*) no rompa.
+export const AI_MODEL = process.env.OPENAI_MODEL || 'gpt-6-luna'
+
+function isLegacyModel(model: string): boolean {
+  return /^gpt-(3|4)/.test(model)
+}
+
+// Parámetros de salida compatibles con el modelo activo. En modelos de
+// razonamiento el tope incluye los tokens de razonamiento, por eso los
+// límites son más holgados que los max_tokens históricos; reasoning_effort
+// 'low' mantiene costo/latencia bajos sin apagar el razonamiento (la
+// exactitud la sigue garantizando el candado Validation, no temperature).
+function outputParams(maxOut: number, temperature: number) {
+  if (isLegacyModel(AI_MODEL)) return { temperature, max_tokens: maxOut }
+  return { max_completion_tokens: maxOut, reasoning_effort: 'low' as const }
+}
+
 function getOpenAI(): OpenAI {
   if (!openaiInstance) {
     openaiInstance = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
@@ -58,10 +80,9 @@ Return ONLY valid JSON, no markdown:
 [{"title":"...","message":"max 2 lines","priority":"high|medium|low"}]`
 
   const response = await openai.chat.completions.create({
-    model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+    model: AI_MODEL,
     messages: [{ role: 'user', content: prompt }],
-    temperature: 0.3,
-    max_tokens: 500,
+    ...outputParams(1500, 0.3),
   })
 
   const textContent = response.choices[0]?.message?.content
@@ -139,9 +160,8 @@ export async function scanReceiptImage(
   const openai = getOpenAI()
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date())
   const response = await openai.chat.completions.create({
-    model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
-    temperature: 0,
-    max_tokens: 300,
+    model: AI_MODEL,
+    ...outputParams(1200, 0),
     messages: [
       {
         role: 'user',
@@ -182,9 +202,8 @@ Devuelve SOLO JSON válido, sin markdown:
   if (amount === null && raw.is_receipt === true) {
     try {
       const retry = await openai.chat.completions.create({
-        model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
-        temperature: 0,
-        max_tokens: 120,
+        model: AI_MODEL,
+        ...outputParams(600, 0),
         messages: [
           {
             role: 'user',
@@ -274,14 +293,13 @@ User facts and actions:
 ${factsJson}`
 
   const response = await openai.chat.completions.create({
-    model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+    model: AI_MODEL,
     messages: [
       { role: 'system', content: system },
       ...history.map((h) => ({ role: h.role, content: h.content })),
       { role: 'user', content: message },
     ],
-    temperature: 0.3,
-    max_tokens: 400,
+    ...outputParams(1200, 0.3),
   })
 
   const text = response.choices[0]?.message?.content?.trim()
