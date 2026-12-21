@@ -257,6 +257,14 @@ export default function Settings() {
             </button>
           )}
         </div>
+        <p className="mt-3 text-xs text-slate-400">
+          {es
+            ? 'Sin reembolsos por periodos parciales ya disfrutados. Si ves un cargo duplicado o un error nuestro, escríbenos a climberforsuccess@gmail.com dentro de 14 días y lo devolvemos. '
+            : 'No refunds for partial periods already used. If you see a duplicate charge or an error on our part, email climberforsuccess@gmail.com within 14 days and we will refund it. '}
+          <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline">
+            {es ? 'Ver términos' : 'See terms'}
+          </a>
+        </p>
         {billingMsg && <p className="mt-2 text-sm text-orange-300">{billingMsg}</p>}
         <div className="mt-5 border-t border-white/10 pt-4">
           <label className="text-sm font-medium text-slate-200">{es ? '¿Tienes un código?' : 'Have a code?'}</label>

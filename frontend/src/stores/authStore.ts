@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { supabase } from '../lib/supabase'
 import { hasLocalLegalAcceptance } from '../lib/googleAuth'
+import { TERMS_VERSION } from '../lib/legal'
 
 // Cierre por inactividad: marca compartida entre authStore y Layout.
 export const LAST_ACTIVITY_KEY = 'lastActivityAt'
@@ -20,6 +21,7 @@ export interface User {
   country: string
   timezone?: string | null
   legal_accepted_at?: string | null
+  legal_terms_version?: string | null
 }
 
 export interface Session {
@@ -195,7 +197,7 @@ export const useAuthStore = create<AuthState>()(
             options: {
               // La casilla legal es obligatoria en el formulario: queda
               // guardada la aceptación con su fecha.
-              data: { full_name: fullName, legal_accepted_at: new Date().toISOString() },
+              data: { full_name: fullName, legal_accepted_at: new Date().toISOString(), legal_terms_version: TERMS_VERSION },
             },
           })
 
@@ -222,6 +224,16 @@ export const useAuthStore = create<AuthState>()(
             .single()
 
           if (profileError) throw profileError
+
+          // Versión de términos aceptada en el perfil; tolera que la
+          // columna aún no exista (la metadata de Auth ya la guarda).
+          const { error: legalError } = await supabase
+            .from('profiles')
+            .update({ legal_accepted_at: new Date().toISOString(), legal_terms_version: TERMS_VERSION })
+            .eq('id', user.id)
+          if (legalError) {
+            console.warn('aceptación legal no guardada en profiles:', legalError.message)
+          }
 
           const { data: { session } } = await supabase.auth.getSession()
 

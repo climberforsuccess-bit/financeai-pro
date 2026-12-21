@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { TERMS_VERSION } from './legal'
 
 // «Continuar con Google» (14-dic-2026). El proveedor se activa en
 // Supabase > Authentication > Providers > Google con la credencial OAuth
@@ -78,13 +79,20 @@ export async function recordLegalAcceptance(userId: string): Promise<void> {
   } catch {
     // Sin almacenamiento local, quedan Auth y profiles.
   }
-  await supabase.auth.updateUser({ data: { legal_accepted_at: acceptedAt } })
+  await supabase.auth.updateUser({ data: { legal_accepted_at: acceptedAt, legal_terms_version: TERMS_VERSION } })
   const { error } = await supabase
     .from('profiles')
-    .update({ legal_accepted_at: acceptedAt })
+    .update({ legal_accepted_at: acceptedAt, legal_terms_version: TERMS_VERSION })
     .eq('id', userId)
   if (error) {
-    // Columna aún sin migrar: la aceptación ya quedó en Auth y en local.
-    console.warn('legal_accepted_at no guardado en profiles:', error.message)
+    // Columna de versión aún sin migrar: reintenta solo con la fecha; la
+    // aceptación completa ya quedó en los metadatos de Auth y en local.
+    const { error: retryError } = await supabase
+      .from('profiles')
+      .update({ legal_accepted_at: acceptedAt })
+      .eq('id', userId)
+    if (retryError) {
+      console.warn('aceptación legal no guardada en profiles:', retryError.message)
+    }
   }
 }

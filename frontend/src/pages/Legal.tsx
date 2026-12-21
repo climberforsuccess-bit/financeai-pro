@@ -91,6 +91,19 @@ export function Privacy() {
         </p>
       </Section>
 
+      <Section title="Cookies y almacenamiento local">
+        <p>
+          Solo usamos cookies y almacenamiento local esenciales: mantener tu sesión
+          iniciada y recordar tus preferencias (idioma, zona horaria). No usamos
+          rastreo publicitario ni herramientas de analítica de terceros.
+        </p>
+        <p className="mt-2 text-slate-400">
+          We only use essential cookies and local storage: keeping you signed in and
+          remembering your preferences (language, time zone). We do not use
+          advertising tracking or third-party analytics.
+        </p>
+      </Section>
+
       <Section title="Menores">
         <p>FinanceAI Pro está dirigido a personas adultas. No recogemos datos de menores de 18 años a sabiendas.</p>
       </Section>
