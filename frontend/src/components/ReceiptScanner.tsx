@@ -270,6 +270,11 @@ export default function ReceiptScanner({ inDock = false }: { inDock?: boolean })
               </div>
             ) : !scanned ? (
               <div className="space-y-4">
+                <p className="text-xs text-slate-300 text-center leading-relaxed">
+                  {es
+                    ? '💡 Recibo completo visible, buena iluminación y teléfono estable. Lee recibos en inglés y español.'
+                    : '💡 Whole receipt visible, good lighting, steady phone. Reads receipts in English and Spanish.'}
+                </p>
                 {preview && <img src={preview} alt="" className="w-full max-h-64 object-contain rounded-lg border border-white/10" />}
                 <label className="block w-full text-center bg-[#081426] border border-dashed border-cyan-300/50 text-cyan-200 rounded-lg px-4 py-4 cursor-pointer hover:bg-[#0d2242]">
                   {preview
