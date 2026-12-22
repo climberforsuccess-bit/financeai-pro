@@ -131,6 +131,7 @@ export default function DebtDetailModal({ debt, onClose, onPaymentSuccess }: Deb
       student_loan: t('debtType.student_loan'),
       credit_card: t('debtType.credit_card'),
       mortgage: t('debtType.mortgage'),
+      heloc: t('debtType.heloc'),
       personal_loan: t('debtType.personal_loan'),
       other: t('debtType.other'),
     }

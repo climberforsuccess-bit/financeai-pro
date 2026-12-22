@@ -241,6 +241,7 @@ export default function Debts() {
       student_loan: t('debtType.student_loan'),
       credit_card: t('debtType.credit_card'),
       mortgage: t('debtType.mortgage'),
+      heloc: t('debtType.heloc'),
       personal_loan: t('debtType.personal_loan'),
       other: t('debtType.other'),
     }
@@ -622,6 +623,7 @@ export default function Debts() {
                 <option value="auto_loan">{t('debtType.auto_loan')}</option>
                 <option value="student_loan">{t('debtType.student_loan')}</option>
                 <option value="mortgage">{t('debtType.mortgage')}</option>
+                <option value="heloc">{t('debtType.heloc')}</option>
                 <option value="credit_card">{t('debtType.credit_card')}</option>
                 <option value="other">{t('debtType.other')}</option>
               </select>
