@@ -56,6 +56,10 @@ export async function signInWithGoogle(): Promise<GoogleSignInResult> {
       // > Redirect URLs; si no, Supabase cae al Site URL y la raíz
       // redirige igual a /dashboard con sesión.
       redirectTo: `${window.location.origin}/dashboard`,
+      // Siempre mostrar el selector de cuenta de Google: sin esto, tras
+      // cerrar sesión en la app Google reutiliza la cuenta activa y no
+      // deja cambiar de correo (reportado 28-dic-2026).
+      queryParams: { prompt: 'select_account' },
     },
   })
   if (error) {
