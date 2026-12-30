@@ -19,11 +19,15 @@ import billingRoutes, { checkoutHandler, portalHandler, webhookHandler } from '.
 import clientErrorsRoutes from './routes/clientErrors.js'
 import leadMagnetRoutes from './routes/leadMagnet.js'
 import { authMiddleware } from './middleware/auth.js'
+import { generalRateLimit, sensitiveRateLimit } from './middleware/rateLimit.js'
 import { initializeSupabase } from './utils/supabase.js'
 
 dotenv.config()
 
 const app = express()
+// Detrás del proxy de Vercel: sin esto req.ip sería la IP del proxy,
+// compartida por todos, y el límite por IP bloquearía a todos juntos.
+app.set('trust proxy', 1)
 const PORT = process.env.PORT || 3001
 
 const corsOptions = {
@@ -42,6 +46,9 @@ const corsOptions = {
 }
 
 app.use(cors(corsOptions))
+// Límite general por IP para toda la API (webhook y crons excluidos:
+// tienen firma / CRON_SECRET). Rutas sensibles llevan límite más estricto.
+app.use('/api', generalRateLimit)
 // El escáner trae su propio límite (8mb) en su ruta; el global lo saltaría con 413.
 // El webhook de Stripe necesita el cuerpo crudo para verificar la firma.
 app.use((req, res, next) =>
@@ -61,15 +68,15 @@ app.use((req, res, next) =>
     app.use('/api/transaction', authMiddleware, transactionRoutes)
     app.use('/api/cards', authMiddleware, cardsRoutes)
     app.use('/api/reports', authMiddleware, reportsRoutes)
-    app.use('/api/ai', authMiddleware, aiRoutes)
+    app.use('/api/ai', sensitiveRateLimit, authMiddleware, aiRoutes)
     app.use('/api/subscriptions', authMiddleware, subscriptionsRoutes)
     app.use('/api/welcome', authMiddleware, welcomeRoutes)
     app.use('/api/assets', authMiddleware, assetsRoutes)
     app.use('/api/budgets', authMiddleware, budgetsRoutes)
     app.use('/api/cron', cronRoutes)
-    app.use('/api/admin', authMiddleware, adminRoutes)
-    app.use('/api/promo', authMiddleware, promoRoutes)
-    app.use('/api/account', authMiddleware, accountRoutes)
+    app.use('/api/admin', sensitiveRateLimit, authMiddleware, adminRoutes)
+    app.use('/api/promo', sensitiveRateLimit, authMiddleware, promoRoutes)
+    app.use('/api/account', sensitiveRateLimit, authMiddleware, accountRoutes)
     // Billing: founders-count público, checkout/portal autenticados,
     // webhook con firma Stripe (sin auth de usuario).
     // Errores del frontend: público con rate-limit (puede fallar antes del login).
@@ -77,8 +84,8 @@ app.use((req, res, next) =>
     // Lead magnet de deuda: captura pública opcional en la landing.
     app.use('/api/lead-magnet', leadMagnetRoutes)
     app.use('/api/billing', billingRoutes)
-    app.post('/api/billing/checkout', authMiddleware, checkoutHandler)
-    app.post('/api/billing/portal', authMiddleware, portalHandler)
+    app.post('/api/billing/checkout', sensitiveRateLimit, authMiddleware, checkoutHandler)
+    app.post('/api/billing/portal', sensitiveRateLimit, authMiddleware, portalHandler)
     app.post('/api/billing/webhook', express.raw({ type: 'application/json' }), webhookHandler)
 
     app.get('/health', (req, res) => {
